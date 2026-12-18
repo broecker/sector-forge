@@ -2,6 +2,8 @@
 
 A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.9.
 
+**Try it: https://broecker.github.io/sector-forge/** — rebuilt from `main` on every push.
+
 - `src/core.ts` generates everything: worlds, trade and communications routes, pathfinding. It has no UI and no dependencies, so game experiments can import it directly.
 - `src/tables.ts` holds the SRD tables and trade codes.
 - `RULES.md` is the rulebook: everything the simulator does, playable with dice. It is generated, so edit the tables instead.
