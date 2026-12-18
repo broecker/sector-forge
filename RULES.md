@@ -1,0 +1,397 @@
+# Sector Forge: the rules
+
+Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
+
+These are house rules, version 0.9, still being balanced. The worlds come from the Cepheus Engine.
+
+## Set up
+
+1. Choose the map: 1, 2, 4, 6, 9 or 16 subsectors (1 x 1, 2 x 1, 2 x 2, 3 x 2, 3 x 3 or a full sector of 4 x 4). The standard game is a quadrant of 2 x 2.
+2. Make it with the Cepheus rules. Each world's population code is its limit: what it can grow to. Nobody lives there yet.
+3. Choose how many powers start: 1 to 6, and no more than two above the number of subsectors. The standard game has 3.
+4. Each power picks a different edge and a world within 2 hexes of it. A fifth and sixth power use the longest edges a second time, as far as they can from the power already there. That world is its capital: population 6, and a limit of at least 7.
+5. Each power starts at tech level 11 with 3 squadrons, 6 resource units (RU) and a form of government. It has charted the empty worlds next to its capital.
+
+## What you keep track of
+
+- **Each power:** tech level, research marks, RU, squadrons, income.
+- **Each world you hold:** its population code, its limit, an unrest token if it has one, and any base.
+- **Each pair of powers that have met:** tension, from 0 to 6.
+
+| Size | Population code | People | Income |
+| --- | --- | --- | --- |
+| Outpost | 1-3 | up to thousands | 0 |
+| Colony | 4-6 | tens of thousands to millions | 1 RU |
+| Core world | 7-9 | tens of millions to a few billion | 2 RU |
+
+A world's limit is the population the book gave it, but never more than 9: a book world of A is read as 9. A world never grows past its limit. A limit of 3 stays an outpost for ever, and a limit of 6 stays a colony. The limit can move: up where people move to, down after war damage and emigration (see Population).
+
+## The turn
+
+1. Every power rolls 1D6. The highest goes first.
+2. On its turn, a power collects income, grows, then takes its actions.
+3. When all are done, roll Relations for each pair that has met and isn't at war.
+4. Roll Peace for each war. If it goes on past its first turn, roll Attrition. Then roll Band for each pirate band.
+5. Roll Unrest for each power, then Migration.
+6. From turn 6, roll once for Events.
+7. Place new bases, and roll for scarred worlds to rebuild. Powers with worlds within Jump range of each other now meet.
+
+### Income
+
+- 2 RU for the capital, and 3 from the homeland if you came in over an edge
+- 1 RU for each colony, 2 for each core world
+- +1 for a colony or core world with trade code Ag, Hi, In or Ri
+- +2 for a rich strike
+- +1 for each power you trade with, or +2 if your Trade DM is +1 or better. You trade with powers you know, are at peace with, and have a world within 4 parsecs of.
+
+Worlds with unrest, pirates or a quarantine pay nothing. War stops trade and mail between the two sides. Goods and messages can't cross the front, and your own routes can't pass through enemy worlds.
+
+### Growth
+
+Count your worlds that can still grow. Roll 1D6 for every 4 of them, rounding up. Each 4+ lets one world grow one step: an outpost to 3, then 1 population code, ten times as many people. The world with the most room left goes first, then the one with the highest limit. Worlds with unrest or a quarantine don't grow and don't count.
+
+A new colony takes about 40 years to reach a million people, 60 to become a core world and over a century to reach a billion, unless people move there (see Population).
+
+### Population
+
+Write each world's limit next to it. It starts at the population the book gave it, and moves:
+
+- **Up** for a draw that people move to, at most 2 above where it started and never above 9.
+- **Down** after war damage and emigration, at most 3 below where it started and never below 1.
+- If the limit falls below the population, the population falls with it.
+
+A **draw** is a colony or core world that pulls in workers. Add up:
+
+- 2 for a rich strike
+- 1 for an industrial core world: atmosphere 0-2, 4, 7 or 9
+- 1 for a belt colony: size 0
+
+### Migration
+
+Once a turn for each power with 4 or more worlds and a draw that can still grow (see Population).
+
+DMs: Trade DM; -1 if at war.
+
+| 2D6 | Result |
+| --- | --- |
+| 6 or less | People stay where they are |
+| 7-10 | Workers move. The best draw gets limit +1 and grows one step if it can. The biggest world without a draw loses 1 population and 1 limit |
+| 11+ | A rush. As above, for the two best draws |
+
+The best draw has the most points, then the most people. A world that gets limit +1 grows one step at once, if it can. The world people leave is your biggest without a draw, with 5 or more, other than the capital, that has not already lost 2 limit. If there is none, the settlers come from all over.
+
+**Rebuilding:** a world below its starting limit that has seen no battle for 10 years rolls 1D6 each turn: on 6+ it gets 1 back.
+
+### Actions
+
+You have 3 free actions. You may then buy more: the first costs 5 RU, the second 10, the third 15 and so on. You may repeat an action, but attack only twice a turn.
+
+Jump range is 1 parsec at tech level 9, 2 at 11, 3 at 13 and 4 at 15.
+
+### Survey
+
+Action, free. Chart worlds within Jump +2 parsecs of your own, nearest first.
+
+DMs: Explore DM; +1 if you have a scout base.
+
+| 2D6 | Result |
+| --- | --- |
+| 5 or less | Chart 1 world |
+| 6-8 | Chart 2 |
+| 9-11 | Chart 3 |
+| 12+ | Chart 4 |
+
+The first time anybody charts a world, roll 2D6. On a 12 it is a rich strike: its limit is at least 6. On a 2 roll 1D6:
+
+| 1D6 | Found |
+| --- | --- |
+| 1-2 | Ruins |
+| 3-4 | A deadly world. Closed for 1D6 x 10 + 10 years |
+| 5 | A derelict ship. Gain 1 squadron |
+| 6 | Natives, if the world has size 3+, atmosphere 4-9 and water 2+. Otherwise a derelict |
+
+### Settle
+
+Action, 2 RU. Pick a charted, empty world within Jump range of a colony, a core world or your capital.
+
+DMs: Explore DM; +1 for atmosphere 5, 6 or 8; -1 for atmosphere 0-3 or 10+; -1 if a power you know has a world within 2 parsecs.
+
+| 2D6 | Result |
+| --- | --- |
+| 4 or less | The expedition fails |
+| 5-10 | An outpost |
+| 11+ | A colony at once, if the world can support one |
+
+If a power you know has a world within 2 parsecs, tension with it also goes up by 1.
+
+### Build
+
+Action, 2 RU for each squadron. Build 1, plus 1 for each Class A starport you hold, 3 at most. You can keep 2 squadrons, plus 1 for every 3 RU of income.
+
+### Research
+
+Action, 3 RU. Six marks raise your tech level by 1 (15 at most).
+
+DMs: +1 if a power you know is ahead of you; +1 if you hold ruins; +1 with 4 or more core worlds.
+
+| 2D6 | Result |
+| --- | --- |
+| 6 or less | Nothing |
+| 7-9 | 1 mark |
+| 10+ | 2 marks |
+
+### Talk
+
+Action, free. Pick a power you know and are not at war with.
+
+DMs: Trade DM; -1 if you took a world from them in the last 25 years.
+
+| 2D6 | Result |
+| --- | --- |
+| 3 or less | Tension +1 |
+| 4-7 | No change |
+| 8-10 | Tension -1 |
+| 11+ | Tension -2 |
+
+### Annex
+
+Talk action on a free or native world within Jump range. Use your Trade DM to win it over, or your War DM (at least 2 squadrons) to take it.
+
+DMs: Trade DM or War DM; -1 for natives; -1 for natives of TL6 or more if you use force.
+
+| 2D6 | Result |
+| --- | --- |
+| 8 or less | They refuse |
+| 9+ | The world is yours. If you used force, it gets an unrest token |
+
+### Pacify
+
+Action, free.
+
+DMs: Unity DM.
+
+| 2D6 | Result |
+| --- | --- |
+| 5 or less | Nothing |
+| 6-8 | Remove 1 unrest token |
+| 9-11 | Remove 2 |
+| 12+ | Remove 3 |
+
+## War
+
+A power at tension 6 goes to war, and the side with more squadrons counts as the one that started it. Allies of the other side roll 2D6 plus their Unity DM: on 8+ they join, otherwise the pact is over.
+
+### Battle
+
+Attack action. Pick an enemy world within Jump range of one of yours. Both sides commit squadrons, then the attacker rolls.
+
+DMs: Odds DM (see below); +1 or -1 per tech level of difference, 2 at most; Attacker’s War DM, minus the defender’s; -1 against a core world; -2 against a naval base; -2 against a capital.
+
+| 2D6 | Result |
+| --- | --- |
+| 4 or less | Routed. Attacker loses half (round up) |
+| 5-6 | Repulsed. Attacker loses a third (round up) |
+| 7-8 | Indecisive. Each side loses 1 |
+| 9-10 | Captured. Each side loses 1 |
+| 11-13 | Captured. Defender loses half (round up) |
+| 14+ | Overrun. Defender loses all it committed, and 2 outposts within 2 parsecs fall as well |
+
+| Attackers to defenders | Odds DM |
+| --- | --- |
+| 3 to 1 or better, or no defenders | +4 |
+| 2 to 1 | +2 |
+| 3 to 2 | +1 |
+| Even | 0 |
+| Outnumbered | −2 |
+| Outnumbered more than 2 to 1 | −4 |
+
+- Keep score: 1 point for a captured world, +1 for a core world, +3 for a capital. A failed attack gives the defender 1 point.
+- A captured world gets an unrest token, unless it was yours before.
+- After every battle, roll War damage for the world fought over. Outposts an overrun sweeps up lose 1 population each.
+
+### War damage
+
+After every battle, for the world fought over.
+
+DMs: +2 if it was captured; +1 if it saw battle in the last 10 years; -1 for a naval base.
+
+| 2D6 | Result |
+| --- | --- |
+| 6 or less | The cities are spared |
+| 7-9 | Population -1 |
+| 10-11 | Population -1, and its limit -1: whole districts are gone |
+| 12+ | Population -2, and its limit -1 |
+- If your capital falls, your biggest world takes over. With fewer than 3 worlds left you are out, and the rest go to the victor.
+- A power from over the edge can come back. From 40 years after it left, roll 1D6 each turn: on a 6 it lands on its old edge with 6 squadrons and 8 RU.
+
+### Peace
+
+Once a turn for each war, after all actions.
+
+DMs: +1 for each turn the war has lasted; +1 if one side is 4 or more points ahead; +2 if a side has no squadrons left; Minus both War DMs, if together above 0.
+
+| 2D6 | Result |
+| --- | --- |
+| 9 or less | The war goes on |
+| 10+ | Peace. A side ahead by 3 or more also gets 1D3 border worlds. If neither is ahead by 2, the world they fought over most becomes borderland. Tension 2, truce for 1D6+2 turns |
+
+## Borderlands
+
+A long war wears out the worlds between the two sides until neither can hold them.
+
+### Attrition
+
+Once a turn for each war that goes on past its first turn, right after the Peace roll.
+
+DMs: +1 for each turn past the second; +1 if there were 3 or more battles this turn.
+
+| 2D6 | Result |
+| --- | --- |
+| 5 or less | The front holds |
+| 6-8 | 1 front world becomes borderland |
+| 9-10 | 2 front worlds do |
+| 11+ | 3 front worlds do |
+
+Front worlds are those of either side within 2 parsecs of an enemy world. The most fought over go first, then the smallest. Capitals never fall this way.
+
+- A borderland belongs to nobody. It loses its bases and one size: a core world becomes a colony, a colony an outpost.
+- It is an Amber Zone with no government and no law. Trade and mail go around it, or not at all.
+- No power can settle, annex or attack it. The exception is a band's base.
+- After 7 turns without a band it becomes an ordinary free world, which can be annexed.
+
+## Pirates
+
+Each turn, roll 2D6 for every borderland without a band: on 10+ a band of strength 2 forms there. There are never more than 3 bands for every 4 subsectors, rounded up and at most 6, and never two within 3 parsecs of each other. That is 3 on the standard map. The worlds a band holds are Red Zones.
+
+### Band
+
+Once a turn for each pirate band.
+
+DMs: +1 at strength 3 or more, +2 at 5 or more; -1 if there is a naval base within 2 parsecs of its base.
+
+| 2D6 | Result |
+| --- | --- |
+| 4 or less | They fall out. Strength -1, and at 0 the band is gone |
+| 5-6 | They lie low |
+| 7-8 | Raid. The richest world within 3 parsecs loses its owner 1D3 RU |
+| 9-10 | Raid, and strength +1 (6 at most) |
+| 11+ | They take a world within 2 parsecs and gain strength +1: a borderland first, otherwise an outpost or colony without a naval base |
+
+- **Hunting them:** use an Attack action on a band's base within Jump range. No war is needed. Roll on the Battle table with the Odds DM, your War DM and -1. The band's strength counts as its squadrons.
+- If you capture the base, the world is yours, with an unrest token. The band loses strength as a defender would lose squadrons. It moves to another of its worlds, or is finished if it has none.
+- If a band captures or raids a world of a power nobody plays, that power hunts it with its first action next turn, if it can send more squadrons than the band has strength.
+- **Pirate kings:** a band of strength 5 with 3 worlds becomes a power, if there is room for one more (see Natives and free worlds). Its strength becomes its squadrons, and it starts 1 tech level behind the leader with 6 RU.
+
+## Peace and quiet
+
+### Relations
+
+Once a turn for each pair of powers that know each other and are not at war. Tension runs from 0 to 6, and at 6 they go to war.
+
+DMs: Both War DMs; -3 if no worlds are within 2 parsecs of each other; +1 if 5 or more are, +2 if 10 or more; -1 if either has a Trade DM of +1 or better; -2 for a pact; -3 for a common enemy.
+
+| 2D6 | Result |
+| --- | --- |
+| 4 or less | Tension -1. At 0 already: a pact |
+| 5-8 | No change |
+| 9-11 | Tension +1 |
+| 12+ | Tension +2, and a quarrel over a border world |
+
+### Unrest
+
+Once a turn for each power.
+
+DMs: Minus Unity DM; +1 for every 3 unrest tokens; +1 above 25 worlds, +2 above 45; +1 if at war for 3 turns or more; +3 in the turn the capital falls.
+
+| 2D6 | Result |
+| --- | --- |
+| 6 or less | Calm. Remove 1 unrest token |
+| 7-8 | Grumbling. No effect |
+| 9-11 | Trouble. The world farthest from the capital gets a token |
+| 12-13 | A world with a token breaks away. Without one, as Trouble |
+| 14+ | Secession. The region around a token (4 or more worlds within 3 parsecs) becomes a new power. If no region is big enough, one world breaks away |
+
+### Events
+
+Once a turn for the whole map, from turn 6.
+
+| 2D6 | Result |
+| --- | --- |
+| 2 or less | Plague. A colony or core world and 1D3 neighbours close for 2 turns, and each colony or core world among them loses 1 population |
+| 3 | Crash. A power loses its treasury and gets an unrest token |
+| 4 | Succession crisis. A power gets 2 unrest tokens |
+| 5 | Pirates. A band forms in the borderlands. If there are none, a pirate base on a world with a Class C to E starport |
+| 6-8 | Nothing |
+| 9 | Free settlers. A new non-aligned outpost |
+| 10 | Boom. A power gains 1D6 RU |
+| 11 | Breakthrough. A power gains 2 research marks |
+| 12+ | Border incident. Two powers get tension +2 |
+
+## Natives and free worlds
+
+- Natives have a tech level of 2D6-2 and a population code of 5, +1 for every 3 tech levels. Each turn after somebody finds them, roll 2D6: on 10+ it goes up by 1.
+- Free natives who reach tech level 9 build starships and become a power with 2 squadrons and 4 RU.
+- Taking over natives raises tension by 1 with every other power that knows them.
+- A world that broke away can't be annexed for 25 years.
+- A free world that can still grow does so on 11+ on 2D6 each turn.
+- A seceding region takes along its share of the squadrons, plus 1. It starts 1 tech level behind (9 at least), with 4 RU and a random form of government, and at war with the power it left.
+- A power born on the map fades away when it has fewer than 3 worlds, is at peace and is more than 20 years old. Its worlds go free.
+- There are never more than 5 powers at once, or two more than started if that is more. A new power waits until there is room.
+
+## Bases
+
+- Place 1 naval base for every 12 worlds, on a Class A or B starport. It guards the world and helps the fleet hold it.
+- Place 1 scout base for every 8 worlds, on a Class A to D starport.
+- A pirate base on a world you own goes on a 5+ on 1D6 each turn, if you have a squadron.
+
+## Governments
+
+Each form has DMs that add up to +1.
+
+| Government | Explore | Trade | War | Unity |
+| --- | --- | --- | --- | --- |
+| Combine | 0 | +2 | −1 | 0 |
+| Commonwealth | 0 | +1 | −1 | +1 |
+| League | +1 | +1 | 0 | −1 |
+| Republic | +1 | 0 | 0 | 0 |
+| Technate | +2 | 0 | 0 | −1 |
+| Union | 0 | 0 | 0 | +1 |
+| Directorate | 0 | −1 | +1 | +1 |
+| Dominion | 0 | −1 | +2 | 0 |
+| Hegemony | 0 | 0 | +2 | −1 |
+| Compact | +1 | 0 | +1 | −1 |
+| Covenant | 0 | −1 | 0 | +2 |
+
+## Powers nobody plays
+
+For each action, find the power's situation, the first of these that fits, and roll 1D6:
+
+- **War:** at war
+- **Tense:** tension 4 or more with anyone
+- **Open:** there is a world it could settle
+- **Full:** otherwise
+
+If it can't do what the table says, take the next one down, going back to the top after 6.
+
+| 1D6 | War | Tense | Open | Full |
+| --- | --- | --- | --- | --- |
+| 1 | Build | Build | Survey | Survey |
+| 2 | Build | Build | Settle | Research |
+| 3 | Attack | Settle | Settle | Research |
+| 4 | Attack | Settle | Settle | Build |
+| 5 | Attack | Talk | Research | Talk |
+| 6 | Settle | By trait | By trait | By trait |
+
+"By trait" depends on its best DM: Explore, Survey; Trade, Talk; War, Build; Unity, Pacify. On a tie take the first of these.
+
+- **Extra actions:** it buys one whenever it would have 5 RU left.
+- **Settle:** the highest limit, +3 for a rich strike, +2 for ruins, minus the distance.
+- **Talk:** a free world in range first, the biggest. Otherwise the power it has the most tension with.
+- **Attack:** the world they quarrel over, otherwise the biggest. It sends half its squadrons, or as many as it takes to match the defenders. It never attacks at worse than even odds, and goes for a capital only with twice the enemy's whole fleet, sending everything.
+- **Defend:** everything for a capital, half for a naval base or a disputed world, otherwise a third.
+
+## Licence
+
+These rules are copyright 2026 Markus Broecker and licensed under Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0): you may copy, change and share them, also commercially, if you credit Sector Forge and share your changes under the same licence. Full text: https://creativecommons.org/licenses/by-sa/4.0/
+
+The worlds they are played on come from the Cepheus Engine System Reference Document, Open Game Content under the Open Game License 1.0a. That part keeps its own licence.

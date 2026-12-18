@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sector forge</title>
+<meta name="claude:search" content="Interactive hex star map for 2D6 science fiction role-playing. It generates one to sixteen subsectors of worlds from a seed using the open Cepheus Engine rules, then simulates centuries of history in which rival powers arrive at the edges, explore, settle, trade and fight. Scrub the timeline, see borders and battles, and copy any year as a campaign start. Also: sector generator, world history simulator, UWP generator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0c);--ink:light-dark(#111,#f2f1ee);--soft:light-dark(#5c5c5c,#a5a4a0);--line:light-dark(#d4d4d4,#333336);--fill:light-dark(#f1f1f1,#1b1b1e);--red:light-dark(#c8102e,#ff4a5c);--blue:light-dark(#0b62b8,#57a6f2);--amber:light-dark(#d97f00,#f0a030);--dry:light-dark(#b98a4b,#c99a5c);--p0:light-dark(#257de0,#338ced);--p1:light-dark(#d55a9b,#e24d8b);--p2:light-dark(#008a17,#0aac23);--p3:light-dark(#8a6d00,#c79a2a);--p4:light-dark(#6a4ce2,#9887ef);--p5:light-dark(#008f8f,#22b3b3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template:auto minmax(0,10fr) auto minmax(0,11fr)/minmax(0,1fr);overflow:hidden}
+body.wide-map{grid-template-rows:auto minmax(0,1fr) auto 0}
+h1,h2,h3,p{margin:0}
+h2{font-size:26px;line-height:1.1;font-weight:600}h3{font-size:16px;font-weight:600;margin-top:20px}
+button,select,input{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 12px}
+button{cursor:pointer;font-weight:500}button:hover{border-color:var(--ink)}
+button[aria-pressed=true],[role=tab][aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:light-dark(#c8102e,#d3203b);border-color:transparent;color:#fff}
+:focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.soft{color:var(--soft)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(min-width:900px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 420px}body>header{grid-column:1/-1}body.wide-map{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 0}#panel{grid-area:2/2/4/3!important;border-top:0!important;border-left:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<style>
+body>header{background:#000;color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;min-height:52px;border-bottom:4px solid #d3203b}
+header h1{font-size:20px;font-weight:600;flex:none}
+header p{flex:1;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#map{position:relative;overflow:hidden}
+#map canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#map canvas:focus-visible{outline-offset:-3px}
+.tools{position:absolute;display:flex;gap:6px;pointer-events:none}.tools>*{pointer-events:auto;background:var(--bg)}
+#zoom{right:10px;top:10px;flex-direction:column}#zoom button{width:44px;padding:0;font-size:20px}
+#layers{left:10px;bottom:10px;right:10px;flex-wrap:wrap}#layers select,#layers button{font-size:15px;padding:0 10px}
+#toast{position:absolute;left:10px;top:10px;right:64px;display:none;width:fit-content;background:var(--ink);color:var(--bg);border-radius:4px;padding:6px 8px 6px 14px;align-items:center;gap:12px}
+#toast.on{display:flex}#toast button{background:none;border-color:currentColor;min-height:36px}
+</style>
+<header><h1>Sector forge</h1><p id="where"></p></header>
+<main id="map">
+  <canvas id="chart" tabindex="0" role="application" aria-label="Star map. Arrow keys pan, plus and minus zoom. Use the Find tab to pick a world by name."></canvas>
+  <div class="tools" id="zoom">
+    <button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button>
+    <button id="fit" aria-label="Zoom out to the whole map" style="font-size:15px">Fit</button>
+    <button id="full" aria-pressed="false" aria-label="Hide the details and enlarge the map"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button>
+  </div>
+  <div class="tools" id="layers">
+    <select id="trade" aria-label="Trade lanes"><option value="off">Trade off</option><option value="main">Main trade</option><option value="all">All trade</option></select>
+    <button id="comms" aria-pressed="true">Comms</button>
+    <select id="marks" aria-label="Marks on the map"><option value="now">New events</option><option value="all">+ old battles</option><option value="off">No marks</option></select>
+  </div>
+  <div id="toast" role="status"><span></span><button hidden>Undo</button></div>
+</main>
+<style>
+#time{border-top:1px solid var(--line);padding:6px 10px;background:var(--bg)}#time[hidden]{display:none}
+#time .row{flex-wrap:nowrap;gap:6px}#time button{padding:0;width:44px;flex:none}#time #big{width:auto;padding:0 10px;font-size:15px;flex:0 1 auto;white-space:nowrap}
+#year{font-size:20px;font-weight:600;flex:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+#strip{position:relative;height:44px;margin-top:4px}#strip canvas{position:absolute;inset:0;width:100%;height:100%}
+#strip input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;min-height:0;background:none;-webkit-appearance:none;appearance:none;cursor:ew-resize}
+#strip input::-webkit-slider-runnable-track{height:44px;background:none}#strip input::-moz-range-track{height:44px;background:none}
+#strip input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:44px;border:0;border-radius:3px;background:linear-gradient(90deg,transparent 6px,var(--ink) 6px 10px,transparent 10px)}
+#strip input::-moz-range-thumb{width:16px;height:44px;border:0;border-radius:3px;background:linear-gradient(90deg,transparent 6px,var(--ink) 6px 10px,transparent 10px)}
+</style>
+<section id="time" aria-label="Timeline">
+  <div class="row"><span id="year" role="status"></span>
+    <button id="back" aria-label="Back five years"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M13 2v14L4 9z"/><path d="M2 2h2v14H2z"/></svg></button>
+    <button id="play" aria-label="Play"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M4 2v14l11-7z"/></svg></button>
+    <button id="next" aria-label="Forward five years"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M5 2v14l9-7z"/><path d="M14 2h2v14h-2z"/></svg></button>
+    <button id="big">Next big event</button></div>
+  <div id="strip"><canvas id="stripc" aria-hidden="true"></canvas><input type="range" id="scrub" min="0" max="60" value="0" aria-label="Year. The graph shows the worlds each power holds."></div>
+</section>
+<style>
+#map{grid-row:2}#time{grid-row:3}#panel{grid-row:4;display:flex;flex-direction:column;border-top:1px solid var(--line);overflow:hidden;background:var(--bg)}
+[role=tablist]{display:flex;border-bottom:1px solid var(--line);flex:none}
+[role=tab]{flex:1 0 auto;border:0;border-radius:0;padding:0 4px;font-size:15px}
+[role=tabpanel]{overflow-y:auto;padding:16px 16px 28px;flex:1}
+.uwp{font:600 28px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.04em}
+dl{display:grid;grid-template-columns:8.2em minmax(0,1fr);gap:5px 10px;margin:12px 0 0}dt{color:var(--soft)}dd{margin:0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 8px;margin:0 4px 4px 0;font-size:15px}
+.chip.A{background:light-dark(#ffe3b3,#5b3a00);border-color:transparent}.chip.R{background:light-dark(#c8102e,#d3203b);color:#fff;border-color:transparent}
+.seg{display:flex;gap:4px}.seg button{width:40px;padding:0}
+ol.list,ul.list{list-style:none;margin:8px 0 0;padding:0}
+.list button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 3.4em;gap:10px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 2px;font-weight:400}
+.list button:hover{background:var(--fill)}.list b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list i{font:500 17px "Barlow Condensed","Arial Narrow",sans-serif}.list span{color:var(--soft);text-align:right;font-size:15px}
+.subs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:8px}.subs button{padding:4px;font-size:14px;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+.bar{display:grid;grid-template-columns:1.6em minmax(0,1fr) 2.6em;gap:8px;align-items:center;margin-top:4px}.bar div{background:var(--fill);height:16px}.bar div div{background:var(--ink);height:100%}.bar span:last-child{text-align:right}
+label{display:grid;gap:4px}label.check{display:flex;align-items:center;gap:8px;min-height:44px}label.check input{min-height:0;width:20px;height:20px;accent-color:var(--red)}
+input[type=text],input[type=search]{width:100%}
+details{margin-top:20px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 inherit;font-family:inherit}
+textarea{width:100%;height:120px;font:13px/1.4 monospace;background:var(--fill);color:var(--ink);border:1px solid var(--line);margin-top:8px}
+table{width:100%;border-collapse:collapse;margin-top:8px}th{font-weight:500;color:var(--soft);font-size:15px}th,td{text-align:right;padding:0 0 0 8px;height:44px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left;padding:0}td button{border:0;padding:0;min-height:43px;text-align:left;display:flex;align-items:center;gap:8px;line-height:1.15;background:none}
+.sw{width:14px;height:14px;border-radius:3px;flex:none;display:inline-block}.sw.h{background-image:repeating-linear-gradient(45deg,transparent 0 3px,var(--bg) 3px 5px)}
+.news{list-style:none;margin:6px 0 0;padding:0}.news li{display:grid;grid-template-columns:2.4em 22px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.news .yr{align-self:start;color:var(--soft);font-variant-numeric:tabular-nums;font-weight:400;text-decoration:none}
+.news b{font-weight:600}.news p{color:var(--soft)}.news .w4 div button,.news .w4 b{font-size:18px}.news button,.notes button{border:0;background:none;padding:0;min-height:0;text-align:left;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;flex:none;margin-top:2px}.ic.war{stroke:var(--red)}
+#p-log{padding:0;display:flex;flex-direction:column;overflow:hidden}#p-log[hidden]{display:none}#logtools{display:flex;gap:8px;padding:8px 16px;border-bottom:1px solid var(--line);flex:none}#logtools[hidden]{display:none}#logtools select{flex:none}#loglist{overflow-y:auto;flex:1;padding:0 16px 28px}#loglist h3{margin-top:14px}#loglist>h2{margin-top:16px}
+#kinds{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin}#kinds button{display:flex;align-items:center;gap:6px;flex:none;padding:0 10px;font-size:15px}#kinds .ic{margin:0}#kinds [aria-pressed=true]{background:var(--bg);color:var(--ink);border-color:var(--ink)}#kinds [aria-pressed=false]{color:var(--soft);text-decoration:line-through}#kinds [aria-pressed=false] .ic{opacity:.45}
+@media(min-width:900px){#logtools{flex-wrap:wrap}#kinds{flex-wrap:wrap}}
+.news .roll{font-size:14px;font-variant-numeric:tabular-nums;border-left:0;margin-top:2px;opacity:.9}.news .roll::before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:2px;margin-right:6px;vertical-align:-0.5px}
+.step{display:grid;grid-template-columns:minmax(0,1fr) 44px 2.2em 44px;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.step b{text-align:center;font-variant-numeric:tabular-nums}.step button{padding:0;font-size:20px}.step.on b{color:var(--red)}
+.track{height:10px;background:var(--fill);margin-top:8px}.track div{height:100%;width:0;background:var(--ink)}
+#rulebook p,#rulebook ul,#rulebook ol{margin:10px 0 0}#rulebook ul,#rulebook ol{padding-left:22px}#rulebook li{margin-top:4px}#rulebook details,#knobs details{margin-top:0;border-bottom:1px solid var(--line)}#rulebook details[open],#knobs details[open]{padding-bottom:16px}.scroll{overflow-x:auto}
+table.rb td,table.rb th{text-align:left;height:auto;padding:7px 12px 7px 0;vertical-align:top}table.rb td:first-child{white-space:nowrap}
+#trial table td:first-child{padding-right:8px;line-height:1.25}#trial table+table{margin-top:20px}
+.notes{list-style:none;margin:6px 0 0;padding:0}.notes li{padding:8px 0;border-bottom:1px solid var(--line)}.notes b{font-weight:600}
+</style>
+<section id="panel" aria-label="Details">
+  <div role="tablist">
+    <button role="tab" id="t-log" aria-controls="p-log">Log</button><button role="tab" id="t-campaign" aria-controls="p-campaign">Campaign</button><button role="tab" id="t-world" aria-controls="p-world">World</button><button role="tab" id="t-find" aria-controls="p-find">Find</button><button role="tab" id="t-rules" aria-controls="p-rules">Rules</button><button role="tab" id="t-sector" aria-controls="p-sector">Setup</button>
+  </div>
+  <div role="tabpanel" id="p-log" aria-labelledby="t-log">
+    <div id="logtools"><select id="level" aria-label="How much news to list"><option value="1">Everything</option><option value="2">Notable news</option><option value="3">Big news</option><option value="4">Turning points</option></select><div id="kinds" role="group" aria-label="Kinds of news on the map and in the log"></div></div>
+    <div id="loglist"></div>
+  </div>
+  <div role="tabpanel" id="p-campaign" aria-labelledby="t-campaign"></div>
+  <div role="tabpanel" id="p-world" aria-labelledby="t-world"></div>
+  <div role="tabpanel" id="p-find" aria-labelledby="t-find" hidden>
+    <label>Name, hex, profile or trade code<input type="search" id="q" placeholder="Try Ri, 0304 or A8" autocomplete="off"></label>
+    <div class="row" style="margin-top:8px">
+      <select id="fport" aria-label="Starport"><option value="">Any starport</option><option>A</option><option>B</option><option>C</option><option>D</option><option>E</option><option>X</option></select>
+      <select id="fsort" aria-label="Sort by"><option value="population">Most people</option><option value="tech">Highest tech</option><option value="name">Name</option></select>
+    </div>
+    <p class="soft" id="found" style="margin-top:10px"></p><ul class="list" id="results"></ul>
+  </div>
+  <div role="tabpanel" id="p-rules" aria-labelledby="t-rules" hidden>
+    <h2>Balance</h2><div id="knobs" style="margin-top:8px"></div>
+    <h2 style="margin-top:32px">Rulebook</h2><p class="soft">The standard rules, as the simulator plays them.</p><div id="rulebook"></div>
+  </div>
+  <div role="tabpanel" id="p-sector" aria-labelledby="t-sector" hidden>
+    <div id="stats"></div>
+    <h3 style="font-size:20px;margin:28px 0 8px">Set up</h3>
+    <label>Seed: the same words always make the same map<input type="text" id="seed" maxlength="60" autocomplete="off"></label>
+    <div class="row" style="margin-top:8px"><button class="go" id="reroll">Roll a new map</button></div>
+    <h3>History</h3>
+    <div class="row" style="margin-top:8px;align-items:end">
+      <label>The map shows<select id="mode"><option value="history">A simulated history</option><option value="book">Worlds as the book rolls them</option></select></label>
+      <label>Powers at the start<select id="npowers"></select></label>
+      <button id="rerun">Same stars, new history</button></div>
+    <h3>Stars</h3>
+    <div class="row" style="margin-top:16px">
+      <label>Size<select id="size"><option value="1x1">1 subsector</option><option value="2x1">2 subsectors, 2 × 1</option><option value="2x2">4 subsectors, 2 × 2</option><option value="3x2">6 subsectors, 3 × 2</option><option value="3x3">9 subsectors, 3 × 3</option><option value="4x4">16 subsectors, a full sector</option></select></label>
+      <label>Density<select id="density"><option value="rift">Rift, 1 in 6</option><option value="sparse">Sparse, 1 in 3</option><option value="standard">Standard, 1 in 2</option><option value="dense">Dense, 2 in 3</option></select></label>
+      <label>Travel zones<select id="zones"><option value="rolled">Rolled</option><option value="all">Every Amber candidate</option><option value="none">None</option></select></label>
+    </div>
+    <h3>Take it with you</h3>
+    <div class="row" style="margin-top:8px"><button id="cbrief2">Copy campaign start</button><button id="cjson">Copy map as JSON</button><button id="ctext">Copy world list</button></div>
+    <div id="manual"></div>
+    <h3>House rules</h3>
+    <p>The worlds follow the Cepheus Engine rules. Where those rules leave a choice to the Referee, this map decides:</p>
+    <p style="margin-top:8px"><b>Both maps</b></p>
+    <ul style="margin:8px 0 0;padding-left:20px">
+      <li>Trade: a route runs in jumps of 1 or 2 parsecs and 4 parsecs in all. Empty worlds and Red Zones don’t trade.</li>
+      <li>Comms: Class A and B starports link up within 4 parsecs when no third one lies between them.</li>
+    </ul>
+    <p style="margin-top:10px"><b>As the book rolls it</b></p>
+    <ul style="margin:4px 0 0;padding-left:20px"><li>Zones: each Amber candidate rolls 2D6, +1 per reason after the first. 9+ is Amber, 13+ is Red.</li></ul>
+    <p style="margin-top:10px"><b>In a history</b></p>
+    <ul style="margin:4px 0 0;padding-left:20px">
+      <li>Amber means unrest, pirates, recent fighting, a borderland or a lasting danger. Red means quarantine, or a pirate band’s world.</li>
+      <li>Long wars leave borderlands, drawn cross-hatched with a dashed edge. Nobody governs them, and pirate bands gather there.</li>
+      <li>The Rules tab has all of them. Every roll behind an event is in the log.</li>
+    </ul>
+    <details><summary>Licence</summary>
+      <p>Compatible with the rules of Cepheus Engine. Cepheus Engine and Samardan Press are the trademarks of Jason “Flynn” Kemp; this page is not affiliated with Jason “Flynn” Kemp or Samardan Press™. The world generation rules and tables here are Open Game Content, used under the licence below. The history rules are copyright 2026 Markus Broecker under CC BY-SA 4.0, and the code under the MIT licence.</p>
+      <pre>%%OGL%%</pre>
+    </details>
+  </div>
+</section>
+<script>%%SCRIPT%%</script>
+</body>
+</html>

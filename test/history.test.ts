@@ -1,0 +1,295 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as C from '../src/core.ts'
+import * as H from '../src/history.ts'
+import { readFileSync } from 'node:fs'
+import { brief, campaignText } from '../src/campaign.ts'
+import { Lab } from '../src/lab.ts'
+import { rulebook } from '../src/rulebook.ts'
+import { FORMS, TABLES, lookup, type TableKey } from '../src/rules.ts'
+
+const board = (seed: string, powers = 3, density: C.Density = 'standard', size: C.Size = '2x2') =>
+  new H.Board(C.Sector.generate(C.newConfig(seed, density, size)), { powers, run: 1 })
+const run = (b: H.Board, n: number, s = H.begin(b)) => { for (let i = 0; i < n; i++) s = H.step(b, s); return s }
+
+test('year 0: each power lands at a different edge with Jump-2 ships, and only natives live further in', () => {
+  for (let i = 0; i < 30; i++) for (const n of [2, 3] as const) {
+    const b = board(`zero${i}`, n), s = H.begin(b)
+    assert.equal(new Set(s.powers.map(p => p.from)).size, n)
+    for (const p of s.powers) {
+      const w = H.worldAt(b, s, p.capital), m = b.stars.shape
+      assert.ok(Math.min(w.q, w.r, m.w - 1 - w.q, m.h - 1 - w.r) <= 1, `${w.name} ${w.hex} is at an edge`)
+      assert.ok(H.jumpOf(p) === 2 && w.tech >= 11 && 'AB'.includes(w.starport), w.uwp)
+    }
+    for (const w of H.sectorAt(b, s).worlds) if (w.population && !s.powers.some(p => p.capital === w.id)) {
+      assert.ok(w.natives && w.tech <= 10 && w.starport === 'X' && H.fitForNatives(w), C.worldLine(w))
+    }
+  }
+})
+
+test('any size and number of powers: everyone lands on an edge, on the longest edges first when there are more than four', () => {
+  for (const size of C.SIZES) for (let n = 1; n <= C.maxPowers(size); n++) for (let i = 0; i < 4; i++) {
+    const b = board(`sizes${i}`, n, 'standard', size), s = H.begin(b), m = b.stars.shape, from = s.powers.map(p => p.from!)
+    assert.equal(s.powers.length, n)
+    assert.equal(new Set(from).size, Math.min(n, 4), `${size} ${n}`)
+    if (n > 4) for (const e of from.slice(4)) assert.equal(e === 'coreward' || e === 'rimward' ? m.w : m.h, Math.max(m.w, m.h), `${size} ${e}`)
+    assert.equal(new Set(s.powers.map(p => p.capital)).size, n)
+    assert.equal(new Set(s.powers.map(p => p.colour)).size, n)
+    for (const p of s.powers) { const w = b.base.get(p.capital)!; assert.ok(Math.min(w.q, w.r, m.w - 1 - w.q, m.h - 1 - w.r) <= 3, `${size} ${n} ${w.hex}`) }
+  }
+  assert.throws(() => board('crowd', 4, 'standard', '1x1'), /1 to 3 powers/)
+  assert.throws(() => board('crowd', 0), /1 to 6 powers/)
+})
+
+test('small and large maps stay legal, and the big ones have room for more bands', () => {
+  for (const [size, n] of [['1x1', 1], ['1x1', 3], ['2x1', 4], ['3x3', 5], ['4x4', 6], ['4x4', 2]] as const) {
+    const b = board(`scale ${size}`, n, 'standard', size), s = run(b, 40), m = b.stars.shape
+    assert.equal(b.bands, Math.min(6, Math.ceil(m.cols * m.rows * 3 / 4)))
+    assert.ok(H.bandsOf(s).length <= b.bands && H.living(s).length <= b.most)
+    for (const p of H.living(s)) assert.equal(s.worlds[p.capital].owner, p.id)
+    for (const id of Object.keys(s.worlds)) assert.ok(C.onMap(b.base.get(id)!, m))
+    const settled = Object.values(s.worlds).filter(h => h.pop && h.owner >= 0).length
+    assert.ok(settled >= n * 3, `${size} ${n}: ${settled}`)
+  }
+})
+
+test('natives turn up on about two maps in five, stay hidden until found, and are met once', () => {
+  let maps = 0, met = 0, found = 0
+  for (let i = 0; i < 120; i++) {
+    const b = board(`nat${i}`)
+    let s = H.begin(b)
+    const homes = Object.keys(s.worlds).filter(id => s.worlds[id].native)
+    if (homes.length) maps++
+    if (i >= 30) continue
+    while (s.year < 150) {
+      s = H.step(b, s)
+      for (const id of homes) if (H.unmet(s, id)) assert.ok(!H.sectorAt(b, s).trade.some(r => r.a === id && r.b === id))
+    }
+    for (const id of homes) {
+      const greetings = s.events.filter(e => e.title.startsWith('Natives on') && e.worlds[0] === id).length
+      // Some become a power before anybody finds them, and are met as one.
+      if (s.worlds[id].known.length && !s.events.some(e => e.title.endsWith('reach the stars') && e.worlds[0] === id && e.text.includes('Nobody outside'))) { met++; assert.ok(greetings <= 1) }
+      found += greetings
+    }
+  }
+  assert.ok(maps > 30 && maps < 66, `${maps} of 120`)
+  assert.ok(found > 0 && found === met, `${found} greetings for ${met} met`)
+})
+
+test('a step leaves the old state alone, and a saved state carries on exactly as the original would', () => {
+  const b = board('resume'), s = run(b, 30), before = JSON.stringify(s)
+  const on = run(b, 15, s)
+  assert.equal(JSON.stringify(s), before)
+  assert.deepEqual(run(board('resume'), 15, JSON.parse(before)), JSON.parse(JSON.stringify(on)))
+  assert.deepEqual(on.events.slice(0, s.events.length), s.events)
+})
+
+test('every moment is a legal, self-consistent sector', () => {
+  for (const [seed, n, density] of [['a', 3, 'standard'], ['b', 2, 'standard'], ['c', 3, 'sparse'], ['d', 3, 'rift'], ['e', 2, 'dense']] as const) {
+    const b = board(seed, n, density)
+    let s = H.begin(b)
+    for (let i = 0; i < 70; i++) {
+      s = H.step(b, s)
+      for (const p of H.living(s)) assert.equal(s.worlds[p.capital].owner, p.id, `${p.name} holds its capital`)
+      for (const [id, h] of Object.entries(s.worlds)) {
+        if (h.owner >= 0) assert.equal(s.powers[h.owner].ended, null)
+        if (!h.pop) { assert.equal(h.owner, H.INDEPENDENT); continue }
+        assert.ok(Number.isInteger(h.pop) && h.pop >= 1 && h.pop <= Math.max(b.cap(id, h), 1) && (h.unrest === 0 || h.unrest === 1), `${id} ${h.pop} ${b.cap(id, h)}`)
+        if (i % 10 === 0) {
+          const w = H.worldAt(b, s, id), base = b.base.get(id)!
+          assert.match(w.uwp, /^[ABCDEX][0-9A][0-9A-F][0-9A][0-9A][0-9A-F][0-9A-HJ-L]-[0-9A-HJ-L]$/)
+          assert.deepEqual([w.size, w.atmosphere, w.hydro], [base.size, base.atmosphere, base.hydro])
+          if (!w.natives) assert.ok(w.tech >= C.minimumTech(w.atmosphere, w.hydro, w.population))
+          if (w.naval) assert.ok('AB'.includes(w.starport), w.uwp)
+          if (w.pirate) assert.ok(!w.naval, w.uwp)
+          if (h.border !== undefined) assert.ok(w.government === 0 && w.law === 0 && w.zone === (h.band === undefined ? 'A' : 'R') || (h.quarantine ?? 0) > s.year, w.uwp)
+        }
+      }
+      for (const h of Object.values(s.worlds)) {
+        if (h.border !== undefined) assert.ok(h.owner === H.INDEPENDENT && h.pop > 0 && !h.naval && !h.scout && !h.unrest)
+        if (h.band !== undefined) assert.ok(h.border !== undefined && s.bands[h.band].ended === null)
+      }
+      for (const x of H.bandsOf(s)) assert.ok(s.worlds[x.base].band === x.id && x.strength >= 1 && x.strength <= 6, x.name)
+      assert.ok(H.bandsOf(s).length <= b.bands)
+      for (const x of s.wars) if (x.ended === null) assert.ok(s.powers[x.a].ended === null && s.powers[x.b].ended === null)
+      for (const r of Object.values(s.relations)) assert.ok(Number.isInteger(r.tension) && r.tension >= 0 && r.tension <= 6)
+      for (const p of s.powers) assert.ok([p.fleet, p.treasury, p.tech, p.marks, p.income].every(n => Number.isInteger(n) && n >= 0) && p.tech <= 15, JSON.stringify(p))
+    }
+  }
+})
+
+test('the chronicle is in order and agrees with itself', () => {
+  for (const seed of ['x', 'y', 'z']) {
+    const s = run(board(seed), 80)
+    s.events.forEach((e, i) => {
+      assert.equal(e.id, i)
+      if (i) assert.ok(e.year >= s.events[i - 1].year, `${e.title} ${e.year}`)
+      for (const p of e.powers) assert.ok(s.powers[p].founded <= e.year, `${e.title} names ${s.powers[p].name} too early`)
+      if (e.battle) {
+        assert.ok(e.battle.attackerLoss <= e.battle.attackers && e.battle.defenderLoss <= e.battle.defenders, e.title)
+        assert.ok(s.wars.some(w => w.started <= e.year && (w.ended ?? Infinity) >= e.year && [w.a, w.b].includes(e.battle!.attacker) && [w.a, w.b].includes(e.battle!.defender)), `${e.title} belongs to a war`)
+      }
+    })
+    const order = ['', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh']
+    const count = new Map<string, number>()
+    for (const e of s.events) if (e.battle) {
+      const n = Math.max(0, order.findIndex((o, i) => i && e.title.startsWith(o + ' ')))
+      const last = count.get(e.worlds[0]) ?? -1
+      if (n < 6 && !/^(Eighth|Ninth|Tenth|\d)/.test(e.title)) { assert.ok(n > last || n === 0 && last < 0, e.title); count.set(e.worlds[0], n) }
+    }
+    for (const w of s.wars) if (w.ended !== null) assert.ok(w.ended >= w.started, w.name)
+  }
+})
+
+test('left alone, worlds grow to their limits, and limits stay near where the book put them', () => {
+  const b = board('late'), s = run(b, 120)
+  let same = 0, n = 0
+  for (const [id, h] of Object.entries(s.worlds)) {
+    if (h.pop && !h.native && h.cap === undefined && h.settled! < s.year - 150) { n++; if (h.pop === b.cap(id, h)) same++ }
+    const shift = h.shift ?? 0
+    assert.ok(shift >= H.SCAR_FLOOR && shift <= H.DRAW_ROOM && b.cap(id, h) <= H.TOP_POP && h.pop <= H.TOP_POP && b.cap(id, h) >= Math.min(1, b.start(id, h)), `${id} ${shift}`)
+  }
+  assert.ok(n > 60 && same / n > 0.85, `${same}/${n}`)
+})
+
+test('colonies take generations to fill: a core world in decades, a billion in a century or more', () => {
+  const years: Record<number, number[]> = { 7: [], 9: [] }
+  for (let i = 0; i < 6; i++) {
+    const b = board(`slow${i}`)
+    let s = H.begin(b)
+    const seen = new Set<string>()
+    while (s.year < 200) {
+      s = H.step(b, s)
+      for (const [id, h] of Object.entries(s.worlds)) if (h.owner >= 0 && !h.native && h.settled! > 0)
+        for (const k of [7, 9]) if (h.pop >= k && !seen.has(id + k)) { seen.add(id + k); years[k].push(s.year - h.settled!) }
+    }
+  }
+  const median = (a: number[]) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)]
+  assert.ok(median(years[7]) >= 45 && median(years[9]) >= 90, `${median(years[7])} ${median(years[9])}`)
+})
+
+test('war and plague cost people, workers move to the draws, and scarred worlds rebuild', () => {
+  let losses = 0, moves = 0, toDraw = 0, rebuilt = 0, scars = 0
+  for (let i = 0; i < 8; i++) {
+    const b = board(`people${i}`)
+    let s = H.begin(b)
+    for (let t = 0; t < 40; t++) {
+      const before = s
+      s = H.step(b, s)
+      for (const e of s.events.slice(before.events.length)) {
+        if (e.battle) {
+          losses += e.battle.ruin
+          assert.ok(e.battle.ruin <= 2 && (!e.battle.ruin || /counts its dead|districts/.test(e.text)), e.title)
+        }
+        if (e.title.startsWith('Workers flock')) {
+          moves++
+          const id = e.worlds[0], h = s.worlds[id]
+          if (H.draw(b, id, h) > 0 && (h.shift ?? 0) > (before.worlds[id]?.shift ?? 0)) toDraw++
+          if (e.worlds[1]) assert.ok(H.draw(b, e.worlds[1], before.worlds[e.worlds[1]]) === 0 && e.worlds[1] !== s.powers[e.powers[0]].capital)
+        }
+      }
+      for (const [id, h] of Object.entries(s.worlds)) {
+        const was = before.worlds[id]?.shift ?? 0
+        if ((h.shift ?? 0) < 0) scars++
+        if (was < 0 && (h.shift ?? 0) === was + 1 && !s.events.some(e => e.turn === s.turn && e.worlds.includes(id))) rebuilt++
+      }
+    }
+  }
+  assert.ok(losses > 20 && moves > 20 && toDraw > moves * 0.9 && rebuilt > 5 && scars > 0, `${losses} ${moves} ${toDraw} ${rebuilt}`)
+})
+
+test('war cuts trade and mail: no lane joins two enemies, and none runs through enemy space', () => {
+  let fronts = 0, cut = 0
+  for (const seed of ['front1', 'front2', 'front3', 'front4']) {
+    const b = board(seed)
+    let s = H.begin(b)
+    for (let i = 0; i < 40; i++) {
+      s = H.step(b, s)
+      const now = H.sectorAt(b, s), owner = (id: string) => s.worlds[id]?.pop ? s.worlds[id].owner : H.INDEPENDENT
+      for (const leg of [...now.trade, ...now.comms]) {
+        for (const id of [leg.a, leg.b]) assert.equal(s.worlds[id]?.border, undefined, 'no lane through a borderland')
+        const p = owner(leg.a), q = owner(leg.b)
+        assert.ok(p < 0 || q < 0 || p === q || (!H.warBetween(s, p, q) && H.relation(s, p, q)!.contact !== null), `${leg.a}-${leg.b} in ${s.year}`)
+      }
+      for (const w of s.wars) if (w.ended === null) {
+        fronts++
+        assert.ok(!H.tradePartners(b, s, s.powers[w.a]).includes(s.powers[w.b]))
+        // The same worlds at peace would have had lanes across this front.
+        const calm = b.stars.withWorlds(x => now.world(x.id)!)
+        if ([...calm.trade, ...calm.comms].some(l => [owner(l.a), owner(l.b)].sort().join() === [w.a, w.b].sort().join())) cut++
+      }
+    }
+  }
+  assert.ok(fronts > 10 && cut > 10, `${cut} of ${fronts}`)
+})
+
+test('long wars leave borderlands, bands gather only there, and some borderlands heal', () => {
+  let lands = 0, bands = 0, healed = 0, hunted = 0, none = 0
+  for (let i = 0; i < 12; i++) {
+    const s = run(board(`wild${i}`), 40)
+    for (const e of s.events) {
+      if (/falls to nobody|borderlands$/.test(e.title) && e.roll?.startsWith('Attrition')) {
+        lands++
+        // The war had already lasted into a second turn.
+        assert.ok(s.wars.some(w => e.powers.includes(w.a) && e.powers.includes(w.b) && w.started <= e.turn * 5 - 5 && (w.ended ?? Infinity) >= e.year), e.title)
+      }
+      if (e.title.endsWith('gather')) bands++
+      if (e.title.startsWith('Order returns')) healed++
+      if (/are broken|get away|lose /.test(e.title) && e.roll?.startsWith('Battle')) hunted++
+    }
+    const off = H.begin(new H.Board(C.Sector.generate(C.newConfig(`wild${i}`)), { powers: 3, run: 1, tweaks: { attritionFrom: 99 } }))
+    none += off.bands.length
+  }
+  assert.ok(lands > 12 && bands > 12 && healed > 3 && hunted > 5 && none === 0, `${lands} ${bands} ${healed} ${hunted}`)
+})
+
+test('tables: every total has a row, and every roll in the log gives the result it claims', () => {
+  for (const key of Object.keys(TABLES) as TableKey[]) {
+    const rows: { from: number; n: number }[] = TABLES[key].rows
+    assert.equal(rows[0].from, 2, key)
+    rows.forEach((r, i) => { if (i) assert.ok(r.from > rows[i - 1].from, key) })
+    for (let t = -10; t < 25; t++) assert.ok(lookup(key, t))
+  }
+  for (const f of Object.values(FORMS)) assert.equal(f.explore + f.trade + f.war + f.unity, 1, f.noun)
+  let battles = 0
+  for (const seed of ['r1', 'r2', 'r3']) for (const e of run(board(seed), 50).events) if (e.battle) {
+    const total = Number(e.roll!.split(' · ')[0].replace(/−/g, '-').match(/(-?\d+)$/)![1]), n = lookup('battle', total).n
+    assert.equal(e.battle.result, n >= 3 ? 'captured' : n === 2 ? 'indecisive' : 'repulsed', e.roll)
+    assert.ok(e.battle.attackers >= e.battle.defenders, e.title)
+    battles++
+  }
+  assert.ok(battles > 30)
+})
+
+test('rule changes under test take effect, and only where asked', () => {
+  const lab = (tweaks: object) => { const l = new Lab({ density: 'standard', size: '2x2', powers: 3 }, tweaks); while (l.done < 15) l.next(); return l.result() }
+  const a = lab({}), b = lab({ battle: 3 }), c = lab({ warAt: 4 })
+  assert.deepEqual(lab({}), a)
+  assert.ok(b.captured > a.captured + 0.1 && b.contact === a.contact, `${a.captured} ${b.captured}`)
+  assert.ok(c.wars > a.wars, `${a.wars} ${c.wars}`)
+})
+
+test('RULES.md is the rulebook the engine plays', () => {
+  assert.equal(readFileSync(new URL('../RULES.md', import.meta.url), 'utf8'), rulebook())
+})
+
+test('every moment makes a usable campaign brief', () => {
+  const b = board('brief')
+  let s = H.begin(b)
+  for (let i = 0; i <= 60; i += 10) {
+    const now = H.sectorAt(b, s), x = brief(b, s, now)
+    assert.equal(x.powers.length, H.living(s).length)
+    if (i >= 30) assert.ok(x.starts.length >= 2 && x.hooks.length >= 2, `year ${s.year}`)
+    for (const n of [...x.starts, ...x.hooks, ...x.flashpoints]) assert.ok(n.world && b.base.has(n.world))
+    assert.doesNotMatch(campaignText(b, s, now), /undefined|NaN|null|\[object/)
+    s = run(b, 10, s)
+  }
+})
+
+test('special sites turn up as often as the dice say', () => {
+  const count: Record<string, number> = {}
+  let n = 0
+  for (let i = 0; i < 80; i++) for (const l of board(`site${i}`).luck.values()) { n++; count[l.site] = (count[l.site] ?? 0) + 1 }
+  for (const [site, p] of [['ruins', 1 / 108], ['hazard', 1 / 108], ['lode', 1 / 36]] as const)
+    assert.ok(Math.abs(count[site] / n - p) < 4 * Math.sqrt(p / n), `${site}: ${count[site]} of ${n}`)
+})

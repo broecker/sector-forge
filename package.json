@@ -1,0 +1,26 @@
+{
+  "name": "sector-forge",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "description": "Seeded star map generator and history simulator for 2D6 science-fiction role-playing, on the Cepheus Engine SRD",
+  "scripts": {
+    "test": "tsc -p . && node --test test/*.test.ts",
+    "build": "tsc -p . && node src/rulebook-cli.ts && node build.ts",
+    "sector": "node src/cli.ts",
+    "balance": "node src/lab-cli.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT AND CC-BY-SA-4.0 AND LicenseRef-OGL-1.0a",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/broecker/sector-forge.git"
+  }
+}
