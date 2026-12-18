@@ -1,6 +1,6 @@
 {
   "name": "sector-forge",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "type": "module",
   "description": "Seeded star map generator and history simulator for 2D6 science-fiction role-playing, on the Cepheus Engine SRD",

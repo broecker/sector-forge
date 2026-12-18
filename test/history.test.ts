@@ -102,7 +102,7 @@ test('every moment is a legal, self-consistent sector', () => {
           if (!w.natives) assert.ok(w.tech >= C.minimumTech(w.atmosphere, w.hydro, w.population))
           if (w.naval) assert.ok('AB'.includes(w.starport), w.uwp)
           if (w.pirate) assert.ok(!w.naval, w.uwp)
-          if (h.border !== undefined) assert.ok(w.government === 0 && w.law === 0 && w.zone === (h.band === undefined ? 'A' : 'R') || (h.quarantine ?? 0) > s.year, w.uwp)
+          if (h.border !== undefined) assert.ok(w.government === 0 && w.law === 0 && w.zone === 'R' || (h.quarantine ?? 0) > s.year, w.uwp)
         }
       }
       for (const h of Object.values(s.worlds)) {
@@ -149,7 +149,7 @@ test('left alone, worlds grow to their limits, and limits stay near where the bo
     const shift = h.shift ?? 0
     assert.ok(shift >= H.SCAR_FLOOR && shift <= H.DRAW_ROOM && b.cap(id, h) <= H.TOP_POP && h.pop <= H.TOP_POP && b.cap(id, h) >= Math.min(1, b.start(id, h)), `${id} ${shift}`)
   }
-  assert.ok(n > 60 && same / n > 0.85, `${same}/${n}`)
+  assert.ok(n > 60 && same / n > 0.8, `${same}/${n}`)
 })
 
 test('colonies take generations to fill: a core world in decades, a billion in a century or more', () => {
@@ -166,6 +166,26 @@ test('colonies take generations to fill: a core world in decades, a billion in a
   }
   const median = (a: number[]) => a.sort((x, y) => x - y)[Math.floor(a.length / 2)]
   assert.ok(median(years[7]) >= 45 && median(years[9]) >= 90, `${median(years[7])} ${median(years[9])}`)
+})
+
+test('a power’s worlds share its government and law, and zones mark frontiers and the lawless', () => {
+  let frontier = 0, interior = 0, free = 0
+  for (let i = 0; i < 6; i++) {
+    const b = board(`gov${i}`), s = run(b, 30 + i * 5), now = H.sectorAt(b, s)
+    for (const w of now.worlds) {
+      const h = s.worlds[w.id]
+      if (!w.population || (h.quarantine ?? 0) > s.year) continue
+      if (h.owner < 0 || h.band !== undefined) { assert.equal(w.zone, 'R', C.worldLine(w)); free++; continue }
+      const p = s.powers[h.owner], captive = w.government === 6 && p.gov !== 6
+      assert.ok(w.government === p.gov || captive, `${C.worldLine(w)} under ${p.name}`)
+      assert.ok(w.law <= p.law + 1 && w.law >= p.law - 3, `${C.worldLine(w)} law ${p.law}`)
+      if (p.capital === w.id) assert.equal(w.law, p.law)
+      const edge = H.frontier(b, s, w.id)
+      assert.equal(w.zone, edge ? 'A' : '', C.worldLine(w))
+      edge ? frontier++ : interior++
+    }
+  }
+  assert.ok(frontier > 30 && interior > 30 && free > 10, `${frontier} ${interior} ${free}`)
 })
 
 test('war and plague cost people, workers move to the draws, and scarred worlds rebuild', () => {

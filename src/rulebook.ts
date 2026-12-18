@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.9, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.10, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -146,7 +146,7 @@ ${t('attrition')}
 Front worlds are those of either side within 2 parsecs of an enemy world. The most fought over go first, then the smallest. Capitals never fall this way.
 
 - A borderland belongs to nobody. It loses its bases and one size: a core world becomes a colony, a colony an outpost.
-- It is an Amber Zone with no government and no law. Trade and mail go around it, or not at all.
+- It is a Red Zone with no government and no law. Trade and mail go around it, or not at all.
 - No power can settle, annex or attack it. The exception is a band's base.
 - After ${n('calmAfter')} turns without a band it becomes an ordinary free world, which can be annexed.
 
@@ -175,6 +175,15 @@ ${t('relations', 'unrest', 'event')}
 - A seceding region takes along its share of the squadrons, plus 1. It starts 1 tech level behind (9 at least), with 4 RU and a random form of government, and at war with the power it left.
 - A power born on the map fades away when it has fewer than 3 worlds, is at peace and is more than 20 years old. Its worlds go free.
 - There are never more than 5 powers at once, or two more than started if that is more. A new power waits until there is room.
+
+## Government, law and travel zones
+
+- **Government:** every world a power holds has the power's form of government. A world it took by force in the last 25 years is a captive government (code 6) instead.
+- **Law level:** when a power is founded, roll 2D6-7 plus its government code (1 to 10). That is the law at its capital. Elsewhere: -2 on an outpost, -1 on a colony, -1 on a frontier world, +1 on a captive world.
+- **Frontier world:** a power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland.
+- **Amber Zone:** a power's frontier worlds, and only those.
+- **Red Zone:** every non-aligned world, natives included, every borderland and pirate world, and any world under quarantine.
+- Free worlds keep the government and law the book's dice gave them.
 
 ## Bases
 

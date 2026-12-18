@@ -28,7 +28,7 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
   const about = powers.map(p => {
     const t = p.traits, bent = [t.war >= 1 && 'quick to fight', t.trade >= 1 && 'built on trade', t.explore >= 1 && 'always looking outward', t.unity >= 1 && 'close-knit', t.unity < 0 && 'always arguing with itself'].filter(Boolean)
     const long = wars.find(w => (w.a === p.id || w.b === p.id) && s.year - w.started >= 15)
-    return { id: p.id, text: `The ${p.name} is ${FORMS[p.gov].what}${bent.length ? ', ' + bent.join(' and ') : ''}. ${p.from ? `It came in over the ${p.from} (${EDGES[p.from]}) edge, and its homeland lies beyond the map. ` : s.worlds[p.capital]?.native === p.short ? `It is the power of the ${p.short}, who were here first. ` : ''}It governs ${some(p.worlds, 'world')} from ${name(p.capital)}, flies Jump-${jumpOf(p)} ships at tech level ${p.tech}, earns ${p.income} RU a turn and keeps ${p.fleet ? some(p.fleet, 'squadron') : 'no squadrons'}${long ? '. Its people are tired of war' : ''}.` }
+    return { id: p.id, text: `The ${p.name} is ${FORMS[p.gov].what}${bent.length ? ', ' + bent.join(' and ') : ''}, with law level ${p.law} at home. ${p.from ? `It came in over the ${p.from} (${EDGES[p.from]}) edge, and its homeland lies beyond the map. ` : s.worlds[p.capital]?.native === p.short ? `It is the power of the ${p.short}, who were here first. ` : ''}It governs ${some(p.worlds, 'world')} from ${name(p.capital)}, flies Jump-${jumpOf(p)} ships at tech level ${p.tech}, earns ${p.income} RU a turn and keeps ${p.fleet ? some(p.fleet, 'squadron') : 'no squadrons'}${long ? '. Its people are tired of war' : ''}.` }
   })
 
   const situation: Note[] = []
@@ -71,7 +71,7 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
 
   // A good first port: a working starport, company nearby, trouble within reach but not on the doorstep
   const hot = heat.slice(0, 12).map(x => x.w)
-  const ranked = people.filter(w => 'ABC'.includes(w.starport) && w.zone !== 'R' && w.population >= 4 && w.population <= 9).map(w => {
+  const ranked = people.filter(w => 'ABC'.includes(w.starport) && s.worlds[w.id].band === undefined && (s.worlds[w.id].quarantine ?? 0) <= s.year && w.population >= 4 && w.population <= 9).map(w => {
     const near = now.near(w, 2).filter(n => n.population), trouble = hot.filter(x => x !== w && C.distance(w, x) <= 4)
     const flags = new Set(now.near(w, 4).filter(n => n.population).map(n => held(n.id)?.id ?? INDEPENDENT))
     return { w, trouble, near, flags, n: Math.min(6, near.length) + Math.min(3, trouble.length) * 2 + flags.size * 2 + (w.starport === 'C' ? 0 : 1) + (w.zone ? -1 : 0) }
@@ -97,7 +97,7 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
   add(people.filter(w => s.worlds[w.id].takenFrom !== undefined && s.year - (s.worlds[w.id].taken ?? -99) < 20), w => ({ title: `The occupation of ${w.name}`, text: `The garrison answers to the ${held(w.id)?.name ?? 'last people to land one'}. The people still fly the old flag at night, and someone is paying for weapons.` }))
   add(people.filter(w => s.worlds[w.id].unrest > 0), w => ({ title: `${w.name} is about to blow`, text: 'The governor wants the ringleaders found. The ringleaders want a ship.' }))
   add(site('ruins'), w => ({ title: `The ruins on ${w.name}`, text: w.population ? 'The digs are closed to outsiders this season. No reason was given.' : 'Nobody lives there. Somebody has been landing there anyway.' }))
-  add(worlds.filter(w => w.zone === 'R'), w => ({ title: `${w.name} is off limits`, text: `It is ${w.hazards[0]}. A client wants something brought out before then.` }))
+  add(worlds.filter(w => (s.worlds[w.id]?.quarantine ?? 0) > s.year), w => ({ title: `${w.name} is off limits`, text: `It is ${w.hazards[0]}. A client wants something brought out before then.` }))
   add(bandsOf(s).map(x => now.world(x.base)!), w => { const x = s.bands[s.worlds[w.id].band!]; return { title: `An offer from the ${x.name}`, text: `They need a crew with clean papers for one run out of ${w.name}. They pay in advance, which is the worrying part.` } })
   add(people.filter(w => s.worlds[w.id].border !== undefined && s.worlds[w.id].band === undefined), w => ({ title: `Nobody’s law on ${w.name}`, text: 'The people left behind will pay for medicine, spare parts or a way out. Both old garrisons left things they want back.' }))
   add(people.filter(w => w.pirate && s.worlds[w.id].band === undefined), w => ({ title: `Pirates at ${w.name}`, text: 'The insurers have stopped paying. The crew that finds out who sells the schedules can name its price.' }))

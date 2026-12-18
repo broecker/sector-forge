@@ -81,6 +81,8 @@ export interface Power {
   /** The edge it came in over. Powers born on the map have none. */
   from?: Edge
   gov: number
+  /** Law level at home, rolled once: 2D6-7 + government code, 1 to 10. Its worlds follow it. */
+  law: number
   traits: Record<Trait, number>
   tech: number
   /** Research marks toward the next tech level. */
@@ -270,8 +272,11 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
   let u: Uwp = { starport: 'X', size, atmosphere, hydro, population, government: 0, law: 0, tech: 0 }
   if (h && population) {
     const starport = portOf(b, s, id)
-    const government = capital ? p!.gov : h.border !== undefined ? 0 : h.gov ?? clamp(luck.gov + population, 0, 15)
-    const law = government === 0 ? 0 : clamp(luck.law + government, 0, 20)
+    // A power's worlds share its government and follow its law, laxer on small worlds and on the frontier.
+    // A world taken in the last 25 years is a captive government under martial law instead.
+    const captive = !!p && !capital && h.gov === 6 && h.taken !== undefined && s.year - h.taken < 25
+    const government = p ? (captive ? 6 : p.gov) : h.border !== undefined ? 0 : h.gov ?? clamp(luck.gov + population, 0, 15)
+    const law = p ? lawOf(p, population, capital, frontier(b, s, id), captive) : government === 0 ? 0 : clamp(luck.law + government, 0, 20)
     const best = p ? p.tech : Math.max(8, ...living(s).map(x => x.tech - 1))
     const floor = Math.max(C.minimumTech(atmosphere, hydro, population), p ? Math.floor(best / 2) : 4)
     let tech = Math.max(floor, Math.min(best, C.techLevel({ starport, size, atmosphere, hydro, population, government }, luck.tech)))
@@ -279,7 +284,7 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
     else if (h.tl !== undefined) tech = Math.max(h.tl, p ? Math.floor(best / 2) : 0)
     u = { starport, size, atmosphere, hydro, population, government, law, tech }
   }
-  const zone = h ? zoneOf(s, h, u, luck.zone) : { zone: '' as Zone, why: [] }
+  const zone = h ? zoneOf(b, s, id, h, u) : { zone: '' as Zone, why: [] }
   return {
     ...base, ...u, uwp: C.formatUwp(u), popModifier: population ? clamp(base.popModifier, 1, 9) : 0,
     naval: !!h?.naval, scout: !!h?.scout, pirate: !!h?.pirate, base: h ? C.baseCode(h.naval, h.scout, h.pirate) : '',
@@ -287,18 +292,35 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
   }
 }
 
-function zoneOf(s: HState, h: HWorld, u: Uwp, roll: number): { zone: Zone; why: string[] } {
-  const why: string[] = []
+/** A power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland. */
+export function frontier(b: Board, s: HState, id: WorldId): boolean {
+  const h = s.worlds[id]
+  if (!h?.pop || h.owner < 0) return false
+  return b.near(id, 2).some(o => { const x = s.worlds[o.id]; return !!x?.pop && x.owner !== h.owner })
+}
+
+/** Law level on one of a power's worlds: its home law, -2 on an outpost, -1 on a colony, -1 on the frontier, +1 under occupation. */
+export function lawOf(p: Power, pop: number, capital: boolean, border: boolean, captive: boolean): number {
+  if (capital) return p.law
+  return clamp(p.law - (pop <= 3 ? 2 : pop <= 6 ? 1 : 0) - (border ? 1 : 0) + (captive ? 1 : 0), 0, 10)
+}
+
+/**
+ * Travel zones in a history. Red: quarantine, pirate worlds, borderlands and every non-aligned world.
+ * Amber: a power's frontier worlds. Its other worlds have no zone. The reasons list any lasting dangers either way.
+ */
+function zoneOf(b: Board, s: HState, id: WorldId, h: HWorld, u: Uwp): { zone: Zone; why: string[] } {
   if (h.quarantine && h.quarantine > s.year) return { zone: 'R', why: [`quarantined until ${h.quarantine}`] }
-  if (!u.population) return { zone: '', why }
+  if (!u.population) return { zone: '', why: [] }
   if (h.band !== undefined) return { zone: 'R', why: [`held by the ${s.bands[h.band].name}`] }
-  if (h.border !== undefined) why.push('lawless borderland')
+  const lasting = C.amberReasons(u).filter(r => r.endsWith('atmosphere'))
+  if (h.border !== undefined) return { zone: 'R', why: ['lawless borderland', ...lasting] }
+  if (h.owner < 0) return { zone: 'R', why: [h.native ? `home of the ${h.native}` : 'non-aligned', ...lasting] }
+  const why: string[] = []
   if (h.lastBattle !== undefined && s.year - h.lastBattle < 2 * YEARS) why.push('recent fighting')
   if (h.unrest) why.push('unrest')
   if (h.pirate) why.push('pirates')
-  const lasting = C.amberReasons(u)
-  const amber = why.length > 0 || (lasting.length > 0 && roll + lasting.length - 1 >= 9)
-  return { zone: amber ? 'A' : '', why: [...why, ...lasting] }
+  return frontier(b, s, id) ? { zone: 'A', why: ['frontier world', ...why, ...lasting] } : { zone: '', why: [...why, ...lasting] }
 }
 
 /** Natives that nobody has found yet. */
@@ -333,7 +355,7 @@ function makePower(d: Dice, s: HState, capital: World, year: number, short: stri
   const slots = founding ? [0, 1, 2, 3, 4, 5] : [3, 4, 5, 0, 1, 2]
   return {
     id: s.powers.length, name: `${short} ${noun}`, short, code, colour: slots.find(c => !taken.has(c)) ?? slots.find(c => !hatched.has(c)) ?? 5,
-    capital: capital.id, gov, traits: { explore, trade, war, unity },
+    capital: capital.id, gov, law: clamp(d.d6(2) - 7 + gov, 1, 10), traits: { explore, trade, war, unity },
     tech: 9, marks: 0, treasury: 0, fleet: 2, founded: year, ended: null, worlds: 1, income: 0,
   }
 }
