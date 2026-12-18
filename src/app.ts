@@ -449,12 +449,14 @@ function worldPanel() {
   }
 
   const then = past(), h = then?.worlds[w.id], local = then?.events.filter(e => e.worlds.includes(w.id)) ?? []
-  const happened = local.length ? `<h3>What happened here</h3>${news(local.slice(-12).reverse(), false)}` : ''
+  const happened = local.length ? `<h3 id="here">What happened here</h3>${news(local.slice(-12).reverse(), false)}` : ''
+  // The stats always come first. News from the years on screen gets a line under the name that jumps down to it.
+  const fresh = local.filter(e => e.turn === then!.turn), latest = fresh.reduce<Hist.HEvent | undefined>((a, e) => !a || e.weight > a.weight ? e : a, undefined)
+  const headline = latest ? `<p class="headline">${svg(groupOf(latest.kind))}<button data-here>${latest.title}${fresh.length > 1 ? `, and ${plural(fresh.length - 1, 'more')}` : ''} ↓</button></p>` : ''
   const flag = h?.pop && h.owner >= 0 ? then!.powers[h.owner] : undefined
   const standing = !then ? '' : `<p>${flag ? `${swatch(flag)} ${flag.capital === w.id ? 'Capital of the ' : ''}${flag.name}` : h?.band !== undefined ? `Held by the ${then!.bands[h.band].name}` : h?.border !== undefined ? `Borderland since ${h.border}: nobody governs here` : h?.pop ? (h.native ? 'Free natives' : 'Non-aligned') : h?.known.length ? 'Charted, but nobody lives here' : 'Uncharted: nobody has been here yet'}</p>`
   el.innerHTML = `<div class="row" style="justify-content:space-between"><h2>${w.name}</h2><span class="soft">${w.hex}</span></div>${standing}
-    <p class="uwp">${w.uwp}</p><div>${zone}${codes}</div>
-    ${local.some(e => e.turn === then!.turn) ? happened : ''}
+    ${headline}<p class="uwp">${w.uwp}</p><div>${zone}${codes}</div>
     <dl>${row('Starport', `${w.starport}: ${T.STARPORTS[w.starport]}`)}
     ${row('Size', `${T.DIAMETER_KM[w.size].toLocaleString('en')} km, ${T.GRAVITY[w.size]}`)}
     ${row('Atmosphere', T.ATMOSPHERES[w.atmosphere] + (gear ? ` (${gear})` : ''))}
@@ -470,7 +472,7 @@ function worldPanel() {
     ${row('Fuel', fuels[C.fuel(w)])}
     ${w.hazards.length ? row('Hazards', w.hazards.join(', ')) : ''}
     ${h?.settled ? row('Settled', `Year ${h.settled}`) : ''}</dl>
-    ${local.some(e => e.turn === then!.turn) ? '' : happened}
+    ${happened}
     <div style="margin-top:16px">${trip}</div>
     <h3>${near.length ? plural(near.length, state.mode === 'book' ? 'world' : 'settled world') : state.mode === 'book' ? 'No worlds' : 'No settled worlds'} within Jump-${state.jump}</h3>
     <div class="seg" role="group" aria-label="Jump drive" style="margin-top:8px">${[1, 2, 3, 4, 5, 6].map(j => `<button data-jump="${j}" aria-pressed="${j === state.jump}" aria-label="Jump ${j}">${j}</button>`).join('')}</div>
@@ -996,7 +998,8 @@ function listen() {
       fitted = false
       state.view = { x: r.x + r.w / 2, y: r.y + r.h / 2, zoom: limit(Math.min(W / r.w, H / r.h) * 0.97) }
       refresh()
-    } else if (b.id === 'origin') { state.origin = state.selected; refresh() }
+    } else if (d.here !== undefined) document.getElementById('here')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    else if (b.id === 'origin') { state.origin = state.selected; refresh() }
     else if (b.id === 'clear') { state.origin = null; refresh() }
   })
   $('knobs').addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement, k = t.dataset.keep; if (k) t.open ? open.add(k) : open.delete(k) }, true)
