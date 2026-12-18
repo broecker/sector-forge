@@ -227,6 +227,15 @@ export class Board {
 
 /** No world holds more than a few billion people: population 9. A book world of A is read as 9. */
 export const TOP_POP = 9
+/** A capital is always a core world. */
+export const CAPITAL_POP = 7
+
+/** A world becomes a capital: its population and limit rise to a core world's if they are lower, and old scars are rebuilt. */
+export function makeCapital(b: Board, id: WorldId, h: HWorld) {
+  h.cap = Math.max(CAPITAL_POP, b.cap(id, h))
+  delete h.shift
+  h.pop = Math.max(h.pop, CAPITAL_POP)
+}
 
 /** Industrial worlds: core worlds with atmosphere 0-2, 4, 7 or 9, as for the In trade code. */
 const INDUSTRIAL = [0, 1, 2, 4, 7, 9]
@@ -400,7 +409,8 @@ export function begin(b: Board): HState {
     const p = makePower(d, s, w, 0, fresh(), true)
     Object.assign(p, { from, tech: b.num('startTech'), treasury: b.num('startRU'), fleet: 3 })
     s.powers.push(p)
-    s.worlds[w.id] = { ...unsettled(), owner: p.id, known: [p.id], settled: 0, pop: 6, cap: Math.max(7, b.cap(w.id)) }
+    s.worlds[w.id] = { ...unsettled(), owner: p.id, known: [p.id], settled: 0 }
+    makeCapital(b, w.id, s.worlds[w.id])
     s.events.push({
       id: s.events.length, turn: 0, year: 0, kind: 'founding', weight: 4, worlds: [w.id], powers: [p.id],
       title: `${p.name} crosses the ${from} edge`, text: `An expedition from beyond the ${EDGES[from]} of the map lands on ${w.name}. Its charts of what lies ahead are blank.`,
@@ -857,6 +867,7 @@ class Turn {
       return
     }
     p.capital = seat
+    makeCapital(this.b, seat, s.worlds[seat])
     this.moved.add(p.id)
     this.say('war', 3, `${p.short} government moves to ${this.name(seat)}`, `${lost} is lost, but the ${p.name} fights on.`, [seat], [p.id])
   }
@@ -975,6 +986,7 @@ class Turn {
       delete h.band; delete h.border
       if (!h.known.includes(p.id)) h.known.push(p.id)
     }
+    makeCapital(this.b, x.base, s.worlds[x.base])
     this.sort()
     this.say('secession', 4, `The ${x.name} raise a flag`, `They have ships, ports and a customs service of sorts. From today they are the ${p.name}, and would like to be addressed as such.`, held, [p.id], { fix: y => { p.founded = y } })
     return true
@@ -1124,6 +1136,7 @@ class Turn {
       Object.assign(h, { owner: n.id, unrest: 0, freed: s.year })
       delete h.gov; delete h.taken; delete h.takenFrom
     }
+    makeCapital(b, capital, s.worlds[capital])
     for (const h of Object.values(s.worlds)) if (h.known.includes(p.id) && !h.known.includes(n.id)) h.known.push(n.id)
     for (const id of this.owned[p.id]) if (s.worlds[id].owner === p.id) s.worlds[id].unrest = 0 // the angriest have left
     this.sort()
@@ -1250,10 +1263,11 @@ class Turn {
     s.powers.push(p)
     this.owned.push([id])
     Object.assign(h, { owner: p.id, unrest: 0, settled: h.settled ?? 0 })
+    makeCapital(b, id, h)
     delete h.tl
     for (const k of met) Object.assign(this.rel(p.id, k), { contact: s.year, tension: 2 })
     h.known.push(p.id)
-    this.say('secession', 4, `The ${h.native} reach the stars`, `The first jump ships built on ${this.name(id)} leave orbit under the flag of the ${p.name}. ${met.length ? 'Their neighbours had not planned for that.' : 'Nobody outside has met them yet.'}`, [id], [p.id], { fix: y => { p.founded = y } })
+    this.say('secession', 4, `The ${h.native} reach the stars`, `The first jump ships built on ${this.name(id)} leave orbit under the flag of the ${p.name}. ${met.length ? 'Their neighbours had not planned for that.' : h.known.length > 1 ? 'The strangers who first found them are long gone.' : 'Nobody outside has met them yet.'}`, [id], [p.id], { fix: y => { p.founded = y } })
   }
 
   /** A power thrown off the map still has a homeland. It lands on the least populated world along its old edge. */
@@ -1267,8 +1281,8 @@ class Turn {
       ended: null, capital: w.id, tech: Math.max(p.tech, ...living(s).map(x => x.tech - 1)), marks: 0, treasury: 8, fleet: 6, worlds: 1,
       colour: used.has(p.colour) ? [0, 1, 2, 3, 4, 5].find(x => !used.has(x)) ?? 5 : p.colour,
     })
-    Object.assign(h, { owner: p.id, settled: h.settled ?? s.year, pop: Math.max(h.pop, 6), cap: Math.max(7, b.cap(w.id, h)), unrest: 0, scout: false, pirate: false })
-    delete h.shift
+    Object.assign(h, { owner: p.id, settled: h.settled ?? s.year, unrest: 0, scout: false, pirate: false })
+    makeCapital(b, w.id, h)
     if (!h.known.includes(p.id)) h.known.push(p.id)
     this.sort()
     this.say('founding', 4, `${p.name} returns`, `A new fleet comes in over the ${p.from} edge and ${holder >= 0 ? `takes ${w.name} from the ${s.powers[holder].name}` : `lands on ${w.name}`}. It brought a map this time.`, [w.id], holder >= 0 ? [p.id, holder] : [p.id])

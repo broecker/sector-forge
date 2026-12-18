@@ -29,7 +29,7 @@ These are house rules, version 0.10, still being balanced. The worlds come from 
 1. Choose the map: 1, 2, 4, 6, 9 or 16 subsectors (1 x 1, 2 x 1, 2 x 2, 3 x 2, 3 x 3 or a full sector of 4 x 4). The standard game is a quadrant of 2 x 2.
 2. Make it with the Cepheus rules. Each world's population code is its limit: what it can grow to. Nobody lives there yet.
 3. Choose how many powers start: 1 to 6, and no more than two above the number of subsectors. The standard game has 3.
-4. Each power picks a different edge and a world within 2 hexes of it. A fifth and sixth power use the longest edges a second time, as far as they can from the power already there. That world is its capital: population 6, and a limit of at least 7.
+4. Each power picks a different edge and a world within 2 hexes of it. A fifth and sixth power use the longest edges a second time, as far as they can from the power already there. That world is its capital, a core world of population 7.
 5. Each power starts at tech level ${n('startTech')} with 3 squadrons, ${n('startRU')} resource units (RU) and a form of government. It has charted the empty worlds next to its capital.
 
 ## What you keep track of
@@ -43,6 +43,8 @@ These are house rules, version 0.10, still being balanced. The worlds come from 
 | Outpost | 1-3 | up to thousands | 0 |
 | Colony | 4-6 | tens of thousands to millions | 1 RU |
 | Core world | 7-9 | tens of millions to a few billion | 2 RU |
+
+A capital is always a core world. When a world becomes one, for a new power or because the old capital fell, its population and its limit rise to 7 if they are lower.
 
 A world's limit is the population the book gave it, but never more than 9: a book world of A is read as 9. A world never grows past its limit. A limit of 3 stays an outpost for ever, and a limit of 6 stays a colony. The limit can move: up where people move to, down after war damage and emigration (see Population).
 
