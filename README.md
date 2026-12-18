@@ -52,7 +52,7 @@ Occurrence, UWP, trade codes, bases, belts and gas giants follow chapter 12 as w
 | Topic | What this does |
 | --- | --- |
 | Amber and Red Zones | Each Amber candidate rolls 2D6, +1 per reason after the first. 9+ Amber, 13+ Red. Marking every candidate, as the SRD suggests considering, would cover half the map. An empty world counts only its atmosphere. |
-| Trade routes | The SRD wants partners within 4 parsecs and a Jump-1 or Jump-2 route between them. Here the whole route must also fit in 4 parsecs. Empty worlds and Red Zones don't trade. Each leg records its `traffic`: how many pairs use it. |
+| Trade routes | The SRD wants partners within 4 parsecs and a Jump-1 or Jump-2 route between them. Here the whole route must also fit in 4 parsecs. Empty worlds and closed worlds (`World.closed`) don't trade, and no route passes through a closed world. On the book map every Red Zone is closed; in a history only borderlands, pirate worlds and quarantine are, so free worlds trade although they are Red. Each leg records its `traffic`: how many pairs use it. |
 | Communications | Class A and B starports (not Red) link up within 4 parsecs unless a third hub is closer to both. This leaves backwaters, as the SRD asks. |
 | Fuel | Class D starports sell unrefined fuel, per the starport table. (The SRD's fuel section lists only A to C.) |
 | Allegiance | On the book map every world is `Na`, non-aligned. In a history it is the power's two-letter code. |
@@ -74,7 +74,7 @@ How the code relates to the table:
 - No world holds more than population 9, a few billion people; a book world of A is read as 9. Growth is one population code a step, so a colony takes about 40 years to reach a million, 60 to become a core world and over a century to reach a billion.
 - A world's limit is `board.cap(id, h)`: where it started (`board.start`) plus `h.shift`. Migration moves people toward draws (rich strikes, industrial core worlds, belt colonies) and raises their limit by up to 2. War damage and emigration lower limits by up to 3, and scarred worlds rebuild once the fighting stops. Battles, plague and pirates cost population, which then has to regrow.
 - A power's worlds share its government and follow its law level (`Power.law`, rolled once), laxer on outposts, colonies and frontier worlds, stricter under occupation. Free worlds keep the book's dice.
-- Travel zones in a history: Amber for a power's frontier worlds (within 2 parsecs of a settled world it doesn't hold), Red for non-aligned worlds, borderlands, pirate worlds and quarantine. Red Zones don't trade on the map, so free worlds drop out of trade routes; a power's trade income is unaffected.
+- Travel zones in a history: Amber for a power's frontier worlds (within 2 parsecs of a settled world it doesn't hold), Red for non-aligned worlds, borderlands, pirate worlds and quarantine. Free worlds stay in the trade network; borderlands, pirate worlds and quarantine are closed to it.
 - Borderlands are worlds without an owner that have `border` set. Bands live in `state.bands` and mark their worlds with `band`. A band is not a power until it grows into one.
 
 Events carry a weight: 1 local, 2 known across a power, 3 big news, 4 turning point. The map marks events of weight 2 and up from the current five years.

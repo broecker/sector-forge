@@ -285,10 +285,11 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
     u = { starport, size, atmosphere, hydro, population, government, law, tech }
   }
   const zone = h ? zoneOf(b, s, id, h, u) : { zone: '' as Zone, why: [] }
+  const { closed: _, ...book } = base // the book's Red Zones are closed; history decides for itself
   return {
-    ...base, ...u, uwp: C.formatUwp(u), popModifier: population ? clamp(base.popModifier, 1, 9) : 0,
+    ...book, ...u, uwp: C.formatUwp(u), popModifier: population ? clamp(base.popModifier, 1, 9) : 0,
     naval: !!h?.naval, scout: !!h?.scout, pirate: !!h?.pirate, base: h ? C.baseCode(h.naval, h.scout, h.pirate) : '',
-    trade: C.tradeCodes(u), zone: zone.zone, hazards: zone.why, allegiance: p?.code ?? (h?.native ? 'Al' : 'Na'), ...(h?.native ? { natives: h.native } : {}),
+    trade: C.tradeCodes(u), zone: zone.zone, hazards: zone.why, ...(h && ((h.quarantine ?? 0) > s.year || h.border !== undefined) ? { closed: true } : {}), allegiance: p?.code ?? (h?.native ? 'Al' : 'Na'), ...(h?.native ? { natives: h.native } : {}),
   }
 }
 

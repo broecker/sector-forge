@@ -98,6 +98,8 @@ export interface World extends Uwp {
   allegiance: string
   /** The people who were here first, if this is their home. Only a history has them. */
   natives?: string
+  /** Closed to traffic: no trade or mail goes to or through it. On a book map every Red Zone is; in a history only quarantine, borderlands and pirate worlds. */
+  closed?: boolean
 }
 
 /** Pseudo-hexadecimal: 0-9, then letters without I and O. */
@@ -193,7 +195,7 @@ function makeWorld(seed: string, h: Hex, name: string, rules: Rules): World {
     id, q: h.q, r: h.r, hex: hexLabel(h), name, uwp: formatUwp(u), ...u,
     popModifier, belts, gasGiants, naval, scout, pirate, base: baseCode(naval, scout, pirate),
     trade: tradeCodes(u),
-    zone, hazards, allegiance: 'Na',
+    zone, hazards, allegiance: 'Na', ...(zone === 'R' ? { closed: true } : {}),
   }
 }
 
@@ -384,21 +386,21 @@ function tradePath(a: World, b: World, steps: (w: World) => World[]): World[] | 
       if (w.id === b.id) {
         const cost = len * 10 + at.length
         if (cost < bestCost) { bestCost = cost; best = [...at, w] }
-      } else if (w.zone !== 'R') walk([...at, w], len)
+      } else if (!w.closed) walk([...at, w], len)
     }
   }
   walk([a], 0)
   return best
 }
 
-/** SRD trade partners. House rule: an empty world or a Red Zone trades with nobody. */
+/** SRD trade partners. House rule: an empty or closed world trades with nobody. */
 export function trades(a: World, b: World): boolean {
-  if (!a.population || !b.population || a.zone === 'R' || b.zone === 'R') return false
+  if (!a.population || !b.population || a.closed || b.closed) return false
   const has = (w: World, codes: string[]) => codes.some(c => w.trade.includes(c))
   return T.TRADE_PAIRS.some(([m, n]) => (has(a, m) && has(b, n)) || (has(b, m) && has(a, n)))
 }
 
-export const isHub = (w: World) => (w.starport === 'A' || w.starport === 'B') && w.zone !== 'R'
+export const isHub = (w: World) => (w.starport === 'A' || w.starport === 'B') && !w.closed
 
 /** Is pair a-c shorter than pair m-n? Equal distances are settled by id, so there are never true ties. */
 function nearer(a: World, c: World, m: World, n: World): boolean {

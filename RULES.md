@@ -344,7 +344,7 @@ Once a turn for the whole map, from turn 6.
 - **Law level:** when a power is founded, roll 2D6-7 plus its government code (1 to 10). That is the law at its capital. Elsewhere: -2 on an outpost, -1 on a colony, -1 on a frontier world, +1 on a captive world.
 - **Frontier world:** a power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland.
 - **Amber Zone:** a power's frontier worlds, and only those.
-- **Red Zone:** every non-aligned world, natives included, every borderland and pirate world, and any world under quarantine.
+- **Red Zone:** every non-aligned world, natives included, every borderland and pirate world, and any world under quarantine. Free worlds still trade. Borderlands, pirate worlds and quarantined worlds are closed: no trade or mail goes to or through them.
 - Free worlds keep the government and law the book's dice gave them.
 
 ## Bases

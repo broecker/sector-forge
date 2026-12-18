@@ -169,23 +169,30 @@ test('colonies take generations to fill: a core world in decades, a billion in a
 })
 
 test('a power’s worlds share its government and law, and zones mark frontiers and the lawless', () => {
-  let frontier = 0, interior = 0, free = 0
+  let frontier = 0, interior = 0, free = 0, freeTrade = 0
   for (let i = 0; i < 6; i++) {
     const b = board(`gov${i}`), s = run(b, 30 + i * 5), now = H.sectorAt(b, s)
     for (const w of now.worlds) {
       const h = s.worlds[w.id]
       if (!w.population || (h.quarantine ?? 0) > s.year) continue
-      if (h.owner < 0 || h.band !== undefined) { assert.equal(w.zone, 'R', C.worldLine(w)); free++; continue }
+      if (h.owner < 0 || h.band !== undefined) {
+        assert.equal(w.zone, 'R', C.worldLine(w))
+        assert.equal(!!w.closed, h.border !== undefined, C.worldLine(w))
+        if (!w.closed && now.trade.some(l => l.a === w.id || l.b === w.id)) freeTrade++
+        free++
+        continue
+      }
       const p = s.powers[h.owner], captive = w.government === 6 && p.gov !== 6
       assert.ok(w.government === p.gov || captive, `${C.worldLine(w)} under ${p.name}`)
       assert.ok(w.law <= p.law + 1 && w.law >= p.law - 3, `${C.worldLine(w)} law ${p.law}`)
       if (p.capital === w.id) assert.equal(w.law, p.law)
       const edge = H.frontier(b, s, w.id)
       assert.equal(w.zone, edge ? 'A' : '', C.worldLine(w))
+      assert.ok(!w.closed)
       edge ? frontier++ : interior++
     }
   }
-  assert.ok(frontier > 30 && interior > 30 && free > 10, `${frontier} ${interior} ${free}`)
+  assert.ok(frontier > 30 && interior > 30 && free > 10 && freeTrade > 3, `${frontier} ${interior} ${free} ${freeTrade}`)
 })
 
 test('war and plague cost people, workers move to the draws, and scarred worlds rebuild', () => {
