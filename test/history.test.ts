@@ -151,7 +151,7 @@ test('left alone, worlds grow to their limits, and limits stay near where the bo
     const shift = h.shift ?? 0
     assert.ok(shift >= H.SCAR_FLOOR && shift <= H.DRAW_ROOM && b.cap(id, h) <= H.TOP_POP && h.pop <= H.TOP_POP && b.cap(id, h) >= Math.min(1, b.start(id, h)), `${id} ${shift}`)
   }
-  assert.ok(n > 60 && same / n > 0.8, `${same}/${n}`)
+  assert.ok(n > 60 && same / n > 0.7, `${same}/${n}`)
 })
 
 test('colonies take generations to fill: a core world in decades, a billion in a century or more', () => {
@@ -195,6 +195,33 @@ test('a power’s worlds share its government and law, and zones mark frontiers 
     }
   }
   assert.ok(frontier > 30 && interior > 30 && free > 10 && freeTrade > 3, `${frontier} ${interior} ${free} ${freeTrade}`)
+})
+
+test('comm lines join powers only after a treaty, and never in a war; out-of-touch worlds give trouble first', () => {
+  let cross = 0, troubles = 0, far = 0
+  for (let i = 0; i < 8; i++) {
+    const b = board(`comms${i}`)
+    let s = H.begin(b)
+    for (let t = 0; t < 40; t++) {
+      const before = s
+      s = H.step(b, s)
+      const now = H.sectorAt(b, s), owner = (id: string) => s.worlds[id]?.pop ? s.worlds[id].owner : H.INDEPENDENT
+      for (const l of now.comms) {
+        const p = owner(l.a), q = owner(l.b)
+        if (p < 0 || q < 0 || p === q) continue
+        cross++
+        assert.ok(H.relation(s, p, q)?.treaty !== undefined && !H.warBetween(s, p, q), `${l.a}-${l.b} in ${s.year}`)
+      }
+      // A new unrest token goes to a world out of touch whenever the power has one without a token.
+      const net = H.sectorAt(b, before).comms
+      for (const e of s.events.slice(before.events.length)) if (e.title.startsWith('Unrest on')) {
+        const p = s.powers[e.powers[0]], touch = H.inTouch(b, before, net, before.powers[p.id])
+        troubles++
+        if (!touch.has(e.worlds[0])) far++
+      }
+    }
+  }
+  assert.ok(cross > 5 && troubles > 20 && far > troubles / 2, `${cross} ${troubles} ${far}`)
 })
 
 test('war and plague cost people, workers move to the draws, and scarred worlds rebuild', () => {

@@ -104,6 +104,8 @@ export interface Relation {
   truce: number
   /** The world they last quarrelled over. */
   quarrel: WorldId | null
+  /** Year of their first treaty, a peace or a pact. From then on comm lines join them, except in a war. */
+  treaty?: number
 }
 
 export interface War {
@@ -345,9 +347,37 @@ export function lanesOpen(s: HState, x: WorldId, y: WorldId): boolean {
   return p < 0 || q < 0 || p === q || (relation(s, p, q)?.contact != null && !warBetween(s, p, q))
 }
 
+/** Can a comm line join these two worlds? As for trade, and two powers must also have signed a treaty. */
+export function commsOpen(s: HState, x: WorldId, y: WorldId): boolean {
+  if (!lanesOpen(s, x, y)) return false
+  const a = s.worlds[x], b = s.worlds[y], p = a?.pop ? a.owner : INDEPENDENT, q = b?.pop ? b.owner : INDEPENDENT
+  return p < 0 || q < 0 || p === q || relation(s, p, q)?.treaty !== undefined
+}
+
 /** The whole map as it stands, for drawing, listing and route finding. */
 export const sectorAt = (b: Board, s: HState): Sector =>
-  b.stars.withWorlds(w => worldAt(b, s, w.id), (x, y) => lanesOpen(s, x.id, y.id))
+  b.stars.withWorlds(w => worldAt(b, s, w.id), (x, y) => lanesOpen(s, x.id, y.id), (x, y) => commsOpen(s, x.id, y.id))
+
+/** Worlds joined to `from` by comm lines, through any world the lines reach. */
+export function network(comms: C.Route[], from: WorldId): Set<WorldId> {
+  const next = new Map<WorldId, WorldId[]>()
+  for (const l of comms) { (next.get(l.a) ?? next.set(l.a, []).get(l.a)!).push(l.b); (next.get(l.b) ?? next.set(l.b, []).get(l.b)!).push(l.a) }
+  const seen = new Set([from]), todo = [from]
+  while (todo.length) for (const y of next.get(todo.pop()!) ?? []) if (!seen.has(y)) { seen.add(y); todo.push(y) }
+  return seen
+}
+
+/** How far news reaches without a comm line: a world within this many parsecs of one on the network is in touch. */
+export const TOUCH = 2
+/** A power's worlds in touch with its capital: within 2 parsecs of a world that comm lines join to the capital. */
+export function inTouch(b: Board, s: HState, comms: C.Route[], p: Power): Set<WorldId> {
+  const net = network(comms, p.capital), out = new Set<WorldId>()
+  for (const id of net) {
+    if (s.worlds[id]?.owner === p.id && s.worlds[id].pop) out.add(id)
+    for (const o of b.near(id, TOUCH)) if (s.worlds[o.id]?.pop && s.worlds[o.id].owner === p.id) out.add(o.id)
+  }
+  return out
+}
 
 // ---------- the beginning ----------
 
@@ -485,6 +515,8 @@ class Turn {
   private news: { e: HEvent; text: Text; fix?: (year: number) => void }[] = []
   /** Powers whose capital fell this turn. The new one gets a respite. */
   private moved = new Set<number>()
+  /** Comm lines once all powers have acted, for news and unrest. */
+  private comms: C.Route[] = []
 
   constructor(b: Board, s: HState, from: number) {
     this.b = b; this.s = s; this.from = from
@@ -521,6 +553,7 @@ class Turn {
     const { s, d } = this
     const order = living(s).map(p => ({ p, at: d.d6() + d.next() })).sort((x, y) => y.at - x.at).map(x => x.p)
     for (const p of order) if (p.ended === null) this.turnOf(p)
+    this.comms = sectorAt(this.b, s).comms
     this.relations()
     for (const war of s.wars) if (war.ended === null) { this.peace(war); if (war.ended === null) this.attrition(war) }
     for (const x of bandsOf(s)) this.band(x)
@@ -886,6 +919,7 @@ class Turn {
     war.outcome = margin < 2 ? 'No clear winner' : `${win.name} wins`
     const rel = this.rel(p.id, q.id), place = rel.quarrel ?? win.capital
     Object.assign(rel, { tension: 2, truce: s.year + (d.d6() + 2) * YEARS, quarrel: null })
+    rel.treaty ??= s.year
     const title = `Treaty of ${this.name(place)}`, older = [...s.events, ...this.news.map(n => n.e)].filter(e => e.kind === 'treaty' && e.title.endsWith(title)).length
     this.say('treaty', 4, `${ordinal(older + 1)} ${title}`.trim(), y => `The ${war.name} ends after ${Math.max(1, y - war.started)} ${y - war.started > 1 ? 'years' : 'year'} and ${war.battles} ${war.battles === 1 ? 'battle' : 'battles'}. ${margin < 2 ? `The borders stay where the fleets stopped.${scar ? ` Nobody gets ${this.name(scar)}: it is to be left alone by both, and is.` : ''}`
       : `The ${win.name} dictates terms${ceded.length ? `: ${list(ceded.map(id => this.name(id)))} ${ceded.length === 1 ? 'changes' : 'change'} hands` : ' and keeps what it took'}.`}`, [place, ...ceded, ...(scar ? [scar] : [])], [p.id, q.id], { roll: r.note, fix: y => { war.ended = y } })
@@ -1031,10 +1065,11 @@ class Turn {
 
   private relations() {
     const { s, b, d } = this, powers = living(s)
-    // Word gets round: two powers that have both known a third for 20 years hear of each other.
+    // Word gets round: two powers that have both known a third for 20 years hear of each other, or for 10 if comm lines join their capitals.
     for (const p of powers) for (const q of powers) {
       if (p.id >= q.id || relation(s, p.id, q.id)?.contact != null) continue
-      const old = (x: Power, y: Power) => s.year - (relation(s, x.id, y.id)?.contact ?? Infinity) >= 20
+      const wait = network(this.comms, p.capital).has(q.capital) ? 10 : 20
+      const old = (x: Power, y: Power) => s.year - (relation(s, x.id, y.id)?.contact ?? Infinity) >= wait
       const via = powers.find(x => x !== p && x !== q && old(p, x) && old(q, x))
       if (!via) continue
       const r = this.rel(p.id, q.id)
@@ -1054,6 +1089,7 @@ class Turn {
         if (r.tension) r.tension--
         else if (r.allied === null) {
           r.allied = s.year
+          r.treaty ??= s.year
           this.say('alliance', 3, `${p.short}–${q.short} alliance`, `The ${p.name} and the ${q.name} sign a pact of trade and mutual defence.`, [p.capital, q.capital], [p.id, q.id], { roll: roll.note, fix: y => { r.allied = y } })
         }
       } else if (roll.n > 0) {
@@ -1073,8 +1109,11 @@ class Turn {
   private unrest(p: Power) {
     const { s, b } = this, mine = this.owned[p.id], tokens = mine.filter(id => s.worlds[id].unrest)
     const long = s.wars.some(w => w.ended === null && (w.a === p.id || w.b === p.id) && s.year - w.started >= 3 * YEARS)
-    const r = this.roll('unrest', -p.traits.unity, Math.floor(tokens.length / 3), mine.length > 45 ? 2 : mine.length > 25 ? 1 : 0, long ? 1 : 0, this.moved.has(p.id) ? 3 : 0)
-    const seat = b.base.get(p.capital)!, far = (id: WorldId) => distance(seat, b.base.get(id)!)
+    // Worlds out of touch with the capital hear late, and are heard late. They give trouble first.
+    const touch = inTouch(b, s, this.comms, p), big = mine.filter(id => id !== p.capital && s.worlds[id].pop >= 4)
+    const lost = big.filter(id => !touch.has(id)).length * 2 > big.length
+    const r = this.roll('unrest', -p.traits.unity, Math.floor(tokens.length / 3), mine.length > 45 ? 2 : mine.length > 25 ? 1 : 0, long ? 1 : 0, this.moved.has(p.id) ? 3 : 0, lost ? 1 : 0)
+    const seat = b.base.get(p.capital)!, far = (id: WorldId) => distance(seat, b.base.get(id)!) + (touch.has(id) ? 0 : 100)
     if (r.n === 0 && tokens.length) s.worlds[tokens[0]].unrest = 0
     if (r.n === 4 && this.secede(p, tokens.sort((x, y) => far(y) - far(x))[0], r.note)) return
     const rebels = tokens.filter(id => id !== p.capital).sort((x, y) => s.worlds[y].unrest - s.worlds[x].unrest || far(y) - far(x))

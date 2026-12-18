@@ -249,10 +249,11 @@ export class Sector {
   readonly worlds: World[]
   private byId: Map<WorldId, World>
   private open: (a: World, b: World) => boolean
+  private link: (a: World, b: World) => boolean
   private tradeLegs?: Route[]
   private commsLegs?: Route[]
 
-  private constructor(config: SectorConfig, name: string, subsectors: string[], worlds: World[], open: (a: World, b: World) => boolean) {
+  private constructor(config: SectorConfig, name: string, subsectors: string[], worlds: World[], open: (a: World, b: World) => boolean, link: (a: World, b: World) => boolean) {
     this.config = config
     this.shape = shapeOf(config.size)
     this.name = name
@@ -260,6 +261,7 @@ export class Sector {
     this.worlds = worlds
     this.byId = new Map(worlds.map(w => [w.id, w]))
     this.open = open
+    this.link = link
   }
 
   static generate(config: SectorConfig): Sector {
@@ -281,16 +283,17 @@ export class Sector {
         const h = { q, r }, worldName = unique(new Dice(`${seed}|name|${hexId(h)}`))
         if (new Dice(`${seed}|star|${hexId(h)}`).d6() + DENSITY_DM[density] >= 4) worlds.push(makeWorld(seed, h, worldName, rules))
       }
-    return new Sector(config, name, subsectors, worlds, () => true)
+    return new Sector(config, name, subsectors, worlds, () => true, () => true)
   }
 
   /**
    * The same sector with its worlds as `change` gives them, such as one year of a history.
    * `open` can close the lane between two worlds, as a war does. No trade or communications leg ever joins such a pair,
    * so trade between two friendly worlds also cannot pass through an enemy one.
+   * `link` does the same for communications alone, and defaults to `open`.
    */
-  withWorlds(change: (w: World) => World, open: (a: World, b: World) => boolean = () => true): Sector {
-    return new Sector(this.config, this.name, this.subsectors, this.worlds.map(change), open)
+  withWorlds(change: (w: World) => World, open: (a: World, b: World) => boolean = () => true, link = open): Sector {
+    return new Sector(this.config, this.name, this.subsectors, this.worlds.map(change), open, link)
   }
 
   at(h: Hex): World | undefined { return this.byId.get(hexId(h)) }
@@ -366,9 +369,9 @@ export class Sector {
     const routes: Route[] = []
     for (const a of this.worlds) {
       if (!isHub(a)) continue
-      const hubs = this.near(a, COMMS_RANGE).filter(c => isHub(c) && this.open(a, c))
+      const hubs = this.near(a, COMMS_RANGE).filter(c => isHub(c) && this.link(a, c))
       for (const b of hubs)
-        if (a.id < b.id && !hubs.some(c => c !== b && this.open(b, c) && nearer(a, c, a, b) && nearer(b, c, a, b)))
+        if (a.id < b.id && !hubs.some(c => c !== b && this.link(b, c) && nearer(a, c, a, b) && nearer(b, c, a, b)))
           routes.push({ a: a.id, b: b.id, parsecs: distance(a, b), traffic: 1 })
     }
     return this.commsLegs = routes

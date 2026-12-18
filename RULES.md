@@ -2,7 +2,7 @@
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.10, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.11, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -32,7 +32,7 @@ A world's limit is the population the book gave it, but never more than 9: a boo
 
 1. Every power rolls 1D6. The highest goes first.
 2. On its turn, a power collects income, grows, then takes its actions.
-3. When all are done, roll Relations for each pair that has met and isn't at war.
+3. When all are done, draw the comm lines. Then roll Relations for each pair that has met and isn't at war. Two powers that have both known a third for 20 years now meet.
 4. Roll Peace for each war. If it goes on past its first turn, roll Attrition. Then roll Band for each pirate band.
 5. Roll Unrest for each power, then Migration.
 6. From turn 6, roll once for Events.
@@ -303,14 +303,14 @@ DMs: Both War DMs; -3 if no worlds are within 2 parsecs of each other; +1 if 5 o
 
 Once a turn for each power.
 
-DMs: Minus Unity DM; +1 for every 3 unrest tokens; +1 above 25 worlds, +2 above 45; +1 if at war for 3 turns or more; +3 in the turn the capital falls.
+DMs: Minus Unity DM; +1 for every 3 unrest tokens; +1 above 25 worlds, +2 above 45; +1 if at war for 3 turns or more; +3 in the turn the capital falls; +1 if most of your colonies and core worlds are out of touch.
 
 | 2D6 | Result |
 | --- | --- |
 | 6 or less | Calm. Remove 1 unrest token |
 | 7-8 | Grumbling. No effect |
-| 9-11 | Trouble. The world farthest from the capital gets a token |
-| 12-13 | A world with a token breaks away. Without one, as Trouble |
+| 9-11 | Trouble. The world farthest from the capital gets a token, out of touch first |
+| 12-13 | A world with a token breaks away, out of touch first. Without one, as Trouble |
 | 14+ | Secession. The region around a token (4 or more worlds within 3 parsecs) becomes a new power. If no region is big enough, one world breaks away |
 
 ### Events
@@ -348,6 +348,18 @@ Once a turn for the whole map, from turn 6.
 - **Amber Zone:** a power's frontier worlds, and only those.
 - **Red Zone:** every non-aligned world, natives included, every borderland and pirate world, and any world under quarantine. Free worlds still trade. Borderlands, pirate worlds and quarantined worlds are closed: no trade or mail goes to or through them.
 - Free worlds keep the government and law the book's dice gave them.
+
+## Comm lines
+
+Comm lines carry mail, news and orders. Draw them after all powers have acted, before Relations.
+
+- Link every two worlds with a Class A or B starport within 4 parsecs of each other, unless a third such world is closer to both.
+- No line goes to a closed world (a borderland, a pirate world or a quarantine), or joins two powers at war.
+- Between two powers' worlds, a line needs a treaty: they have made peace after a war, or signed a pact. A treaty stays good after the pact ends, but not during a war.
+- A power's **network** is every world its capital reaches along comm lines, through anyone's worlds.
+- A world is **in touch** if it lies within 2 parsecs of a world on its own power's network. Otherwise it is out of touch: news reaches it late, and the capital hears of its troubles late.
+- Out-of-touch worlds give trouble first: on the Unrest table they get tokens, break away and secede before the others.
+- Two powers that have both known a third for 20 years hear of each other, as above under Relations. If comm lines join their capitals, 10 years are enough.
 
 ## Bases
 

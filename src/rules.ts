@@ -93,10 +93,10 @@ export const TABLES = {
   },
   unrest: {
     name: 'Unrest', when: 'Once a turn for each power.',
-    dms: ['Minus Unity DM', '+1 for every 3 unrest tokens', '+1 above 25 worlds, +2 above 45', '+1 if at war for 3 turns or more', '+3 in the turn the capital falls'],
+    dms: ['Minus Unity DM', '+1 for every 3 unrest tokens', '+1 above 25 worlds, +2 above 45', '+1 if at war for 3 turns or more', '+3 in the turn the capital falls', '+1 if most of your colonies and core worlds are out of touch'],
     rows: [
-      { from: 2, n: 0, text: 'Calm. Remove 1 unrest token' }, { from: 7, n: 1, text: 'Grumbling. No effect' }, { from: 9, n: 2, text: 'Trouble. The world farthest from the capital gets a token' },
-      { from: 12, n: 3, text: 'A world with a token breaks away. Without one, as Trouble' }, { from: 14, n: 4, text: 'Secession. The region around a token (4 or more worlds within 3 parsecs) becomes a new power. If no region is big enough, one world breaks away' },
+      { from: 2, n: 0, text: 'Calm. Remove 1 unrest token' }, { from: 7, n: 1, text: 'Grumbling. No effect' }, { from: 9, n: 2, text: 'Trouble. The world farthest from the capital gets a token, out of touch first' },
+      { from: 12, n: 3, text: 'A world with a token breaks away, out of touch first. Without one, as Trouble' }, { from: 14, n: 4, text: 'Secession. The region around a token (4 or more worlds within 3 parsecs) becomes a new power. If no region is big enough, one world breaks away' },
     ],
   },
   event: {
