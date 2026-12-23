@@ -215,9 +215,9 @@ export const ENDINGS: Record<Ending, EndingRules> = {
     goal: 'Survive it. It withdraws over its edge after 150 years, or once its fleet is gone, and leaves borderlands behind.',
   },
   darkness: {
-    name: 'The stars go out', short: 'Stars start to die at random, now and then as a supernova that sterilises its neighbours. Nothing lives in a dead system again, and nobody knows which is next.',
+    name: 'The stars go out', short: 'Stars start to fail at random, with ten years to evacuate, now and then as a supernova that sterilises its neighbours. Nothing lives in a dead system again, and nobody knows which is next.',
     trigger: `Once ${DARK_AT.share * 100}% of the worlds are settled, 1D6 at the end of each turn: it begins on a ${DARK_AT.roll}.`,
-    happens: 'One star goes out at once, chosen at random. After that, roll 1D6 at each check: on 3+ another star dies, and the number rolled is how many turns until the next check, so about one star every 25 years. A dying star is a supernova on 6 on a second 1D6: every settled world within 1 parsec dies with it and stays closed for 100 years, but those stars stay lit. A dead star kills everyone in its system and closes it for good. A power that loses its capital moves, or fades away with fewer than 3 worlds.',
+    happens: 'One star starts to fail at once, chosen at random. After that, roll 1D6 at each check: on 3+ another star starts to fail, and the number rolled is how many turns until the next check, so about one star every 25 years. A failing star gives 2 turns (10 years) of warning: its system is an Amber Zone (Red if no power holds it) and nobody settles there. Then it goes out. Refugees escape first: 1 population step from an outpost, 2 from a colony, 3 from a core world, each to a different settled world within 4 parsecs, the same power\'s first, then the nearest. Each world that takes them in gains 1 population, and 1 on its limit if it has no room. Everyone else dies, and the dead system is closed for good. One dying star in six (6 on a second 1D6) is a supernova: every settled world within 1 parsec dies with it, without warning, and stays closed for 100 years, but those stars stay lit. A power that loses its capital moves, or fades away with fewer than 3 worlds.',
     goal: 'None. It never stops.',
   },
   filter: {

@@ -59,6 +59,8 @@ export interface HWorld {
   marks?: number
   /** End game: the year its star went out. Nothing lives there again. */
   dark?: number
+  /** End game: the year astronomers warned that its star is failing. It goes out 10 years later. */
+  failing?: number
   /** End game: the year it was razed by the interloper, emptied by an Ascension, or burnt by the great filter. */
   razed?: number; emptied?: number; burnt?: number
 }
@@ -159,7 +161,11 @@ export interface HEvent {
 }
 
 /** One ending of the end game, once it has begun. */
-export interface EndState { year: number; power?: number; over?: number; next?: number }
+export interface EndState {
+  year: number; power?: number; over?: number
+  /** The stars: the year of the next check, and the stars already warned of, with the year each dies and whether it blows up. */
+  next?: number; doomed?: { id: WorldId; at: number; nova: boolean }[]
+}
 
 export interface HState {
   turn: number
@@ -386,6 +392,7 @@ export function lawOf(p: Power, pop: number, capital: boolean, border: boolean, 
  */
 function zoneOf(b: Board, s: HState, id: WorldId, h: HWorld, u: Uwp): { zone: Zone; why: string[] } {
   if (h.dark !== undefined) return { zone: 'R', why: [`its star went out in ${h.dark}`] }
+  if (h.failing !== undefined) return { zone: h.pop && h.owner >= 0 ? 'A' : 'R', why: [`its star is failing: it goes out in ${h.failing + 2 * YEARS}`] }
   if (h.burnt !== undefined && (h.quarantine ?? 0) > s.year) return { zone: 'R', why: [`burnt by the great filter in ${h.burnt}`] }
   if (h.quarantine && h.quarantine > s.year) return { zone: 'R', why: [`quarantined until ${h.quarantine}`] }
   if (!u.population) return { zone: '', why: [] }
@@ -567,7 +574,7 @@ export function step(b: Board, old: HState): HState {
     wars: old.wars.map(w => ({ ...w })),
     bands: old.bands.map(x => ({ ...x })),
     events: [...old.events],
-    ...(old.ends ? { ends: Object.fromEntries(Object.entries(old.ends).map(([k, v]) => [k, { ...v }])) } : {}),
+    ...(old.ends ? { ends: Object.fromEntries(Object.entries(old.ends).map(([k, v]) => [k, { ...v, ...(v.doomed ? { doomed: v.doomed.map(x => ({ ...x })) } : {}) }])) } : {}),
   }
   new Turn(b, s, old.year, old).run()
   return s
@@ -748,7 +755,7 @@ class Turn {
       if (s.worlds[from].pop < 4 && from !== p.capital) continue
       for (const o of b.near(from, jump)) {
         const h = s.worlds[o.id]
-        if (!h || h.pop || !h.known.includes(p.id) || (h.quarantine ?? 0) > s.year || b.cap(o.id, h) < 1) continue
+        if (!h || h.pop || !h.known.includes(p.id) || (h.quarantine ?? 0) > s.year || h.failing !== undefined || b.cap(o.id, h) < 1) continue
         const n = siteValue(b, s, p, o.id, reached) - o.d
         if (n > (best.get(o.id)?.n ?? -99)) best.set(o.id, { from, n })
       }
@@ -1449,7 +1456,12 @@ class Turn {
 
   private carryOn(kind: Ending, e: EndState) {
     const { s, d } = this
-    if (kind === 'darkness' && (e.next ?? 0) <= s.year) this.stars(e, false)
+    if (kind === 'darkness') {
+      // Warned stars die on time; then, if a check is due, another star may start to fail.
+      for (const x of (e.doomed ?? []).filter(x => x.at <= s.year)) this.darken(x.id, x.nova)
+      e.doomed = (e.doomed ?? []).filter(x => x.at > s.year)
+      if ((e.next ?? 0) <= s.year) this.stars(e, false)
+    }
     if (kind === 'filter') for (const p of living(s)) if (p.tech >= 15 && d.d6(2) >= 10) this.burn(p)
     if (kind === 'night') {
       if ((e.over ?? 0) > s.year) {
@@ -1525,43 +1537,69 @@ class Turn {
   }
 
   /**
-   * The stars go out. The first at once; after that 1D6 at each check: 3+ kills a star, and the roll is the number of turns to the next check.
-   * A dying star is a supernova on a 6: every settled world within 1 parsec dies too, though those stars stay lit.
+   * The stars go out. The first star starts to fail at once; after that 1D6 at each check: 3+ dooms a star, and the roll is the number of turns to the next check.
+   * A failing star gives 2 turns' warning, then goes out. It is a supernova on a 6: every settled world within 1 parsec dies too, though those stars stay lit.
    */
   private stars(e: EndState, first: boolean) {
-    const { d, s } = this, roll = first ? 6 : d.d6()
+    const { d, s, b } = this, roll = first ? 6 : d.d6()
     e.next = s.year + (first ? d.d6() : roll) * YEARS
-    if (roll >= 3) this.darken(!first && d.d6() === 6, first)
+    if (roll < 3) return
+    const lit = [...b.base.keys()].filter(id => s.worlds[id]?.dark === undefined && s.worlds[id]?.failing === undefined)
+    if (!lit.length) return
+    const id = lit[Math.floor(d.next() * lit.length)], h = this.w(id)
+    h.failing = s.year
+    ;(e.doomed ??= []).push({ id, at: s.year + 2 * YEARS, nova: !first && d.d6() === 6 })
+    const owner = h.pop && h.owner >= 0 ? s.powers[h.owner] : undefined
+    this.say('disaster', first ? 4 : h.pop >= 4 ? 3 : 2, first ? `The star of ${this.name(id)} is failing` : `${this.name(id)}'s star is failing`,
+      `${first ? 'Astronomers have never seen anything like it, and cannot say why. ' : ''}They give it ten years. ${h.pop ? `${owner ? `The ${owner.name} starts` : 'Its people start'} ${h.pop >= 7 ? 'the largest evacuation anyone has seen' : h.pop >= 4 ? 'to evacuate the cities' : 'to load the ships'}.` : 'Nobody lives there.'}`,
+      [id], owner ? [owner.id] : [], first ? { end: true } : {})
   }
 
-  /** One star goes out, chosen at random, or blows up. */
-  private darken(nova: boolean, first: boolean) {
-    const { s, b, d } = this, lit = [...b.base.keys()].filter(id => s.worlds[id]?.dark === undefined)
-    if (!lit.length) return
-    const id = lit[Math.floor(d.next() * lit.length)], h = this.w(id), people = h.pop
+  /** Before a failing star goes out, whoever can leave does: 1 to 3 population steps settle on the nearest worlds within 4 parsecs, its own power's first. */
+  private refuge(id: WorldId): WorldId[] {
+    const { s, b } = this, h = s.worlds[id], steps = h.pop >= 7 ? 3 : h.pop >= 4 ? 2 : h.pop ? 1 : 0
+    if (!steps) return []
+    const to = b.near(id, 4).map(o => o.id).filter(o => s.worlds[o]?.pop && s.worlds[o].dark === undefined && s.worlds[o].failing === undefined && s.worlds[o].band === undefined)
+      .sort((x, y) => Number(s.worlds[x].owner !== h.owner || h.owner < 0) - Number(s.worlds[y].owner !== h.owner || h.owner < 0)
+        || C.distance(b.base.get(id)!, b.base.get(x)!) - C.distance(b.base.get(id)!, b.base.get(y)!) || s.worlds[y].pop - s.worlds[x].pop || (x < y ? -1 : 1)).slice(0, steps)
+    for (const o of to) {
+      const t = s.worlds[o]
+      t.pop = Math.min(TOP_POP, t.pop + 1)
+      if (t.pop > b.cap(o, t)) t.shift = (t.shift ?? 0) + 1 // the newcomers crowd in, and stay
+    }
+    return to
+  }
+
+  /** A warned star goes out, or blows up. */
+  private darken(id: WorldId, nova: boolean) {
+    const { s, b } = this, h = this.w(id)
+    if (h.dark !== undefined) return
+    const first = !Object.values(s.worlds).some(x => x.dark !== undefined)
+    const fled = this.refuge(id), people = h.pop
     const owner = people && h.owner >= 0 ? s.powers[h.owner] : undefined
+    const hosts = [...new Set(fled.map(o => s.worlds[o].owner).filter(o => o >= 0 && o !== h.owner))].map(o => s.powers[o])
     this.raze(id, 'razed')
     const x = s.worlds[id]
     delete x.razed
     x.dark = s.year
     x.known = []
     const toll = (n: number) => n >= 7 ? 'Billions' : n >= 4 ? 'Millions' : 'Thousands'
+    const escape = fled.length ? `Refugees reach ${list(fled.map(o => this.name(o)))}${hosts.length ? `, and the ${list(hosts.map(p => p.name))} ${hosts.length === 1 ? 'takes' : 'take'} them in` : ''}. ` : ''
+    const left = people ? `${fled.length ? `${toll(Math.max(1, people - 2))} more` : toll(people)} could not get out${nova ? '' : ' and die in the cold'}${owner ? `, and the ${owner.name} loses a world` : ''}.` : 'Nobody lived there.'
     if (!nova) {
-      this.say('disaster', first ? 4 : people >= 4 ? 3 : 2, first ? `The star of ${this.name(id)} goes out` : `${this.name(id)} goes dark`,
-        `${first ? 'Astronomers have no explanation, and soon there are more stars to explain. ' : ''}${people ? `${toll(people)} die in the cold${owner ? `, and the ${owner.name} loses a world` : ''}.` : 'Nobody lived there.'}`,
-        [id], owner ? [owner.id] : [], first ? { end: true } : {})
+      this.say('disaster', first ? 4 : people >= 4 ? 3 : 2, first ? `The star of ${this.name(id)} goes out` : `${this.name(id)} goes dark`, `${escape}${left}`, [id, ...fled], owner ? [owner.id] : [])
       if (owner?.capital === id) this.relocate(owner)
       this.sort()
       return
     }
-    // A supernova: the neighbours' stars survive, their people do not.
+    // A supernova: the neighbours' stars survive, their people do not. Nobody warned them.
     const near = b.near(id, 1).map(o => o.id).filter(o => s.worlds[o]?.pop && s.worlds[o].dark === undefined)
     const hit = [...(owner ? [owner.id] : []), ...near.map(o => s.worlds[o].owner)].filter(o => o >= 0)
     const losers = [...new Set(hit)].map(o => s.powers[o])
     for (const o of near) { this.raze(o, 'burnt'); s.worlds[o].quarantine = s.year + 20 * YEARS }
     this.say('disaster', 4, `${this.name(id)} goes supernova`,
-      `${people ? `${toll(people)} die in the first hour. ` : ''}${near.length ? `The blast sweeps ${list(near.map(o => this.name(o)))} clean of life; nobody will land there for a century.` : 'Nobody lived near enough to die of it.'}${losers.length ? ` The ${list(losers.map(p => p.name))} ${losers.length === 1 ? 'loses' : 'lose'} ${losers.length === 1 && hit.length === 1 ? 'a world' : 'worlds'}.` : ''}`,
-      [id, ...near], losers.map(p => p.id))
+      `${escape}${people ? `${left} ` : ''}${near.length ? `The blast sweeps ${list(near.map(o => this.name(o)))} clean of life, with no warning at all; nobody will land there for a century.` : 'Nobody lived near enough to die of it.'}${losers.length ? ` The ${list(losers.map(p => p.name))} ${losers.length === 1 ? 'loses' : 'lose'} ${losers.length === 1 && hit.length === 1 ? 'a world' : 'worlds'}.` : ''}`,
+      [id, ...near, ...fled.filter(o => !near.includes(o))], losers.map(p => p.id))
     this.sort()
     for (const p of losers) this.relocate(p)
   }

@@ -501,7 +501,7 @@ test('end game: a supernova kills its neighbours but leaves their stars lit', ()
     const { b, last } = ending('darkness', seed, 150)
     for (const e of last.events.filter(v => v.title.endsWith('goes supernova'))) {
       novas++
-      const [centre, ...near] = e.worlds
+      const [centre, ...rest] = e.worlds, near = rest.filter(id => last.worlds[id].burnt === e.year)
       assert.ok(last.worlds[centre].dark !== undefined)
       for (const id of near) {
         assert.equal(last.worlds[id].dark === undefined || last.worlds[id].dark! > e.year, true, `${id} went dark with the supernova`)
@@ -511,6 +511,26 @@ test('end game: a supernova kills its neighbours but leaves their stars lit', ()
     }
   }
   assert.ok(novas >= 1, 'no supernova in three long histories')
+})
+
+test('end game: a dying star gives two turns of warning, and its people flee to worlds nearby', () => {
+  let fled = 0
+  for (const seed of ['first light', 'tharnus zecusus']) {
+    const { b, frames, last } = ending('darkness', seed, 120)
+    for (const e of last.events.filter(v => v.title.endsWith('goes dark') || / goes (out|supernova)$/.test(v.title))) {
+      const id = e.worlds[0], warned = last.events.find(v => v.worlds[0] === id && v.title.includes('is failing'))
+      assert.ok(warned, `${b.base.get(id)!.name} died without warning`)
+      assert.equal(e.turn - warned!.turn, 2, `${b.base.get(id)!.name}: warned ${warned!.year}, dark ${e.year}`)
+      // Refugees: the worlds named after the dead one (and its blast) gained people that turn, unless something else hit them.
+      const before = frames[e.turn - 1], after = frames[e.turn]
+      if (e.text.startsWith('Refugees reach')) for (const o of e.worlds.slice(1).filter(o => after.worlds[o]?.pop && C.distance(b.base.get(o)!, b.base.get(id)!) > 1)) {
+        fled++
+        assert.ok(after.worlds[o].pop >= before.worlds[o].pop, `${b.base.get(o)!.name} lost people`)
+        assert.ok(C.distance(b.base.get(o)!, b.base.get(id)!) <= 4)
+      }
+    }
+  }
+  assert.ok(fled >= 3, `only ${fled} refugee worlds`)
 })
 
 test('end game: dead stars stay dead and closed', () => {
