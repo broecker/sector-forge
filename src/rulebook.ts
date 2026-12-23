@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.13, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.14, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -70,7 +70,7 @@ Worlds with unrest, pirates or a quarantine pay nothing. War stops trade and mai
 
 ### Growth
 
-Each world that can still grow rolls for itself. An outpost or colony grows one step on ${n('growOn')}+ on 1D6: an outpost fills up to 3, then each step is 1 population code, ten times as many people. A core world grows one step on ${n('coreGrowOn')}+ on 2D6. Worlds with unrest or a quarantine don't grow.\n\nA new colony takes about 65 years to reach a million people and 80 to become a core world. From there a billion takes another half century or more, and only a few worlds get there in the first 200 years. People moving in can speed a colony up (see Population).
+Each world that can still grow rolls 2D6 plus its environment DM. An outpost or colony grows one step on ${n('growOn')}+, a core world on ${n('coreGrowOn')}+. An outpost fills up to 3; after that each step is 1 population code, ten times as many people. Worlds with unrest or a quarantine don't grow.\n\n| Environment | DM |\n| --- | --- |\n| Vacuum, trace or hostile atmosphere (0, 1 or 10+) | −2 |\n| Poor: atmosphere 2-5 and water 0-3 | −1 |\n| Standard atmosphere (5, 6 or 8) with some water | +1 |\n\nAn average colony grows about one turn in six, a garden one turn in four, a poor world one in twelve. A new colony on a pleasant world takes about 55 years to reach a million people, on an average one about 70, on a poor one closer to 90. Becoming a core world takes longer still, and a billion people far longer. People moving in can speed a colony up (see Population).
 
 ### Population
 
@@ -180,6 +180,7 @@ ${t('relations', 'unrest', 'event')}
 
 ## Government, law and travel zones
 
+- **Starports:** a world's starport is the book's 2D6-7 plus its population code, rolled once. On a power's worlds it is at least Class E on a colony and Class C on a core world, even after a battle. Capitals, naval bases and stepping stones get more (see there).
 - **Government:** every world a power holds has the power's form of government. A world it took by force in the last 25 years is a captive government (code 6) instead.
 - **Law level:** when a power is founded, roll 2D6-7 plus its government code (1 to 10). That is the law at its capital. Elsewhere: -2 on an outpost, -1 on a colony, -1 on a frontier world, +1 on a captive world.
 - **Frontier world:** a power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland.

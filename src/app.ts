@@ -668,7 +668,7 @@ function refresh() {
 
 // ---------- rules and balance ----------
 
-const LIMITS: Record<NumberKey, [number, number]> = { startTech: [9, 15], startRU: [0, 30], homeIncome: [0, 12], settleCost: [0, 8], squadronCost: [0, 8], growOn: [2, 7], coreGrowOn: [2, 13], marks: [1, 12], actions: [1, 8], extraCost: [1, 20], attacks: [0, 6], warAt: [3, 9], attritionFrom: [1, 12], calmAfter: [1, 20], rebuildOn: [1, 7] }
+const LIMITS: Record<NumberKey, [number, number]> = { startTech: [9, 15], startRU: [0, 30], homeIncome: [0, 12], settleCost: [0, 8], squadronCost: [0, 8], growOn: [2, 13], coreGrowOn: [2, 13], marks: [1, 12], actions: [1, 8], extraCost: [1, 20], attacks: [0, 6], warAt: [3, 9], attritionFrom: [1, 12], calmAfter: [1, 20], rebuildOn: [1, 7] }
 const isNumber = (k: string): k is NumberKey => k in NUMBERS
 const tweaks = (): Tweaks => state.history.tweaks ?? {}
 const changed = () => Object.keys(tweaks()) as (NumberKey | TableKey)[]

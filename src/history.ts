@@ -273,6 +273,8 @@ function portOf(b: Board, s: HState, id: WorldId): C.Uwp['starport'] {
   if (h.depot) port = Math.max(port, h.pop >= 4 ? 9 : 7)
   if (h.naval) port = Math.max(port, 9)
   else if ((h.wrecked ?? 0) > s.year) port -= 2
+  // A power keeps a working port on its worlds, even after a battle: Class E on a colony at least, Class C on a core world.
+  if (p) port = Math.max(port, h.pop >= CAPITAL_POP ? 7 : h.pop >= 4 ? 3 : -99)
   if (h.tl !== undefined && !p) port = h.known.length ? Math.min(port, 6) : 0 // what port there is, strangers built
   return C.starportClass(port)
 }
@@ -605,13 +607,13 @@ class Turn {
   }
 
   /**
-   * Every world that still has room rolls for itself: an outpost or colony grows one step on 1D6 of growOn or more,
-   * a core world on 2D6 of coreGrowOn or more. Big worlds grow slowly.
+   * Every world that still has room rolls 2D6 plus its environment DM: an outpost or colony grows one step on growOn or more,
+   * a core world on coreGrowOn or more. Pleasant worlds fill up faster; big and hostile ones slowly.
    */
   private grow(p: Power) {
     const { s, b, d } = this, young = b.num('growOn'), core = b.num('coreGrowOn')
     const grown = this.owned[p.id].filter(id => { const h = s.worlds[id]; return nextSize(h.pop, b.cap(id, h)) > h.pop && !h.unrest && (h.quarantine ?? 0) <= s.year })
-      .filter(id => s.worlds[id].pop < CAPITAL_POP ? d.d6() >= young : d.d6(2) >= core)
+      .filter(id => d.d6(2) + environment(b.base.get(id)!) >= (s.worlds[id].pop < CAPITAL_POP ? young : core))
     for (const id of grown) {
       const h = s.worlds[id]
       h.pop = nextSize(h.pop, b.cap(id, h))
@@ -1338,6 +1340,13 @@ class Turn {
       this.strain(p, s.powers[holder], 3, w.id)
     }
   }
+}
+
+/** Growth DM for a world's environment: -2 for vacuum, trace or hostile air, -1 if poor (Po), +1 for standard air (5, 6 or 8) with water. */
+export function environment(w: World): number {
+  if (w.atmosphere <= 1 || w.atmosphere >= 10) return -2
+  if (w.atmosphere >= 2 && w.atmosphere <= 5 && w.hydro <= 3) return -1
+  return [5, 6, 8].includes(w.atmosphere) && w.hydro >= 1 ? 1 : 0
 }
 
 /** A world worth reaching: liquid water, a garden or a rich strike. */

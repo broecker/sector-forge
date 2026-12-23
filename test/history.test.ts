@@ -194,6 +194,8 @@ test('a power’s worlds share its government and law, and zones mark frontiers 
       const edge = H.frontier(b, s, w.id)
       assert.equal(w.zone, edge ? 'A' : '', C.worldLine(w))
       assert.ok(!w.closed)
+      if (w.population >= 7) assert.ok('ABC'.includes(w.starport), C.worldLine(w))
+      else if (w.population >= 4) assert.ok(w.starport !== 'X', C.worldLine(w))
       edge ? frontier++ : interior++
     }
   }

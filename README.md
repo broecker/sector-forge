@@ -1,6 +1,6 @@
 # Sector Forge
 
-A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.13.
+A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.14.
 
 **Try it: https://broecker.github.io/sector-forge/** — rebuilt from `main` on every push.
 
@@ -71,7 +71,7 @@ How the code relates to the table:
 - Some things are rolled before play so that a seed always gives the same map: what a first survey finds, natives, and each world's starport, government and law dice.
 - War closes lanes. No trade or communications leg joins two powers at war, and no trade route passes through enemy worlds or borderlands.
 - A colony grows to the population the book's dice gave its world. Amber means unrest, pirates, recent fighting or a lasting danger. Red means quarantine, or a pirate band's world.
-- No world holds more than population 9, a few billion people; a book world of A is read as 9. Every world rolls its own growth: an outpost or colony grows one population code on a 6 on 1D6, a core world on 11+ on 2D6. A colony takes about 65 years to reach a million and 80 to become a core world; a billion takes another half century or more, and only a few worlds get there in 200 years.
+- No world holds more than population 9, a few billion people; a book world of A is read as 9. Every world rolls its own growth: 2D6 plus an environment DM (`environment`: +1 standard air with water, -1 poor, -2 vacuum or hostile); an outpost or colony grows one population code on 10+, a core world on 11+. A colony on a pleasant world takes about 55 years to reach a million, on a poor one about 90. A power's colonies keep at least a Class E starport, its core worlds Class C.
 - A world's limit is `board.cap(id, h)`: where it started (`board.start`) plus `h.shift`. Migration moves people toward draws (rich strikes, industrial core worlds, belt colonies) and raises their limit by up to 2. War damage and emigration lower limits by up to 3, and scarred worlds rebuild once the fighting stops. Battles, plague and pirates cost population, which then has to regrow.
 - A power's worlds share its government and follow its law level (`Power.law`, rolled once), laxer on outposts, colonies and frontier worlds, stricter under occupation. Free worlds keep the book's dice.
 - Travel zones in a history: Amber for a power's frontier worlds (within 2 parsecs of a settled world it doesn't hold), Red for non-aligned worlds, borderlands, pirate worlds and quarantine. Free worlds stay in the trade network; borderlands, pirate worlds and quarantine are closed to it.
