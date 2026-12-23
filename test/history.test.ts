@@ -554,7 +554,7 @@ test('end game: the Long Night flickers, falls for 200 to 300 years, breaks the 
   assert.ok(e.over! - e.start! >= 200 && e.over! - e.start! <= 300)
   for (const s of frames.filter(f => H.longNight(f))) {
     assert.equal(H.sectorAt(b, s).comms.length, 0)
-    assert.ok(!s.events.some(v => v.turn === s.turn && ((v.kind === 'colony' && v.title.endsWith('settled')) || v.battle)), `settled or fought in ${s.year}`)
+    assert.ok(!s.events.some(v => v.turn === s.turn && ((v.kind === 'colony' && v.title.endsWith('settled')) || v.battle || / raid | take |driven from/.test(v.title))), `settled, fought or raided in ${s.year}`)
   }
   const night = frames.filter(f => H.deepNight(f))
   assert.ok(night.length >= 40)

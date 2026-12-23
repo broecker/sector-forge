@@ -646,7 +646,7 @@ class Turn {
     this.comms = sectorAt(this.b, s).comms // in the Long Night every comm line is dark
     this.relations()
     for (const war of s.wars) if (war.ended === null) { this.peace(war); if (war.ended === null) this.attrition(war) }
-    for (const x of bandsOf(s)) this.band(x)
+    if (!this.night()) for (const x of bandsOf(s)) this.band(x) // pirates need jump drives too
     for (const p of living(s)) this.unrest(p)
     for (const p of living(s)) this.migrate(p)
     this.endgame()
@@ -1158,6 +1158,7 @@ class Turn {
 
   /** Go after a band's base within Jump range, with more squadrons than it has strength. Rolled as a battle. No war is needed. */
   private hunt(p: Power, x: Band): boolean {
+    if (this.night()) return false
     const { s, b } = this, id = x.base, name = this.name(id), send = Math.max(Math.ceil(p.fleet / 2), x.strength + 1)
     if (p.fleet < send || !this.owned[p.id].some(o => b.near(o, jumpOf(p)).some(n => n.id === id))) return false
     const odds = R.ODDS.find(o => send / x.strength >= o.atLeast)!, r = this.roll('battle', odds.dm, p.traits.war, -1)
@@ -1377,7 +1378,7 @@ class Turn {
       if (h.shift === 0) delete h.shift
       // Natives who have visitors gain a tech level on 10+.
       if (h.tl !== undefined && h.known.length && h.tl < 12 && d.d6(2) >= 10) h.tl++
-      if (h.native && h.tl !== undefined && h.tl >= 9 && h.owner < 0 && h.border === undefined && living(s).length < this.b.most) this.starfarers(id, h)
+      if (h.native && h.tl !== undefined && h.tl >= 9 && h.owner < 0 && h.border === undefined && living(s).length < this.b.most && !this.night()) this.starfarers(id, h)
       // Borderlands: a band forms on 10+. Without one, and with no fighting nearby, order returns after a few turns.
       if (h.border !== undefined && h.band === undefined && h.border < s.year) {
         if (d.d6(2) >= 10 && this.gather(id)) continue
@@ -1388,14 +1389,14 @@ class Turn {
         }
       }
       // Pirates leave on a 5+ if somebody with a fleet owns the world.
-      if (h.pirate && h.owner >= 0 && s.powers[h.owner].fleet && d.d6() >= 5) {
+      if (h.pirate && h.owner >= 0 && s.powers[h.owner].fleet && !this.night() && d.d6() >= 5) {
         h.pirate = false
         this.say('disaster', 1, `Pirates driven from ${this.name(id)}`, `A ${s.powers[h.owner].short} squadron burns the base.`, [id], [h.owner])
       }
       // Free worlds grow too, slower, with nobody investing in them.
       if (h.pop && h.owner < 0 && !h.native && h.border === undefined && canGrow(b, id, h)) this.addMarks(id, R.lookup('growth', d.d6(2) + environment(b.base.get(id)!) - 2).n)
     }
-    for (const p of s.powers) if (p.ended !== null && p.from && !p.role && !p.final && s.year - p.ended >= 40 && living(s).length < b.most && d.d6() === 6) this.comeBack(p)
+    if (!this.night()) for (const p of s.powers) if (p.ended !== null && p.from && !p.role && !p.final && s.year - p.ended >= 40 && living(s).length < b.most && d.d6() === 6) this.comeBack(p)
     this.sort()
     for (const p of living(s)) {
       const mine = this.owned[p.id]
@@ -1464,6 +1465,7 @@ class Turn {
     const settled = Object.values(s.worlds).filter(h => h.pop).length
     if (kind === 'darkness') return settled >= R.DARK_AT.share * b.base.size && d.d6() >= R.DARK_AT.roll
     if (kind === 'precursors' && !this.ruins().length) return false
+    if (kind === 'interloper' && this.night()) return false // it cannot come while the drives are down
     if (kind === 'ascension') return living(s).some(p => !p.role && p.tech >= 15 && this.owned[p.id].length)
     return settled >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
   }
