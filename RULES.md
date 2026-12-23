@@ -2,7 +2,7 @@
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.23, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.24, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -488,11 +488,11 @@ At setup, tick any of the endings below. Each has three parts: what sets it off,
 
 ### The Long Night
 
-**Trigger:** Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+.
+**Trigger:** Once half the worlds are settled. No roll.
 
-**What happens:** Jump drives start to fail across the map. Every comm line goes dark, so every world is out of touch. Nobody researches or settles. Income is halved. Each power loses a tech level on 1–2 on 1D6 each turn, down to 9.
+**What happens:** First the drives flicker: they fail 1 to 3 times (1D6: 1–2 once, 3–4 twice, 5–6 three times), each time for one turn longer, with a turn of light between. Then the Long Night falls for 40 + 4 × (1D6 − 1) turns: 200 to 300 years. While the drives are down, every comm line is dark, so every world is out of touch; nobody researches, settles, annexes or attacks; income is halved. In the night itself, each power loses a tech level on a 1 on 1D6 each turn, down to 9. Every settled world rolls 2D6 plus its environment (+1 for good air and water, −1 for poor, −2 for vacuum or hostile air) each turn: on 3 or less, 1D6: 1–2 it loses 1 population, 3–4 its port runs down a step (−2 on the starport, 3 steps at most), 5–6 its people lose a skill (−1 tech level, 4 at most). And each world except a capital rolls 2D6 plus half its parsecs from the capital: on 13+ it goes its own way and is non-aligned.
 
-**Goal:** Outlast it. Dawn comes after 10 + 4 × (2D6 − 2) turns: 50 to 250 years, 150 on average. Comm lines, research and settlement return; lost tech levels do not.
+**Goal:** To disconnect the worlds. Dawn comes when the night is over: comm lines, trade, research and settlement return, and ports and skills mend one step at a time (5+ on 1D6 a turn). The worlds that left stay gone until someone brings them back.
 
 ### Ascension
 

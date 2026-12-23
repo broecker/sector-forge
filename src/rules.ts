@@ -227,10 +227,10 @@ export const ENDINGS: Record<Ending, EndingRules> = {
     goal: 'None. Every power that reaches tech level 15 runs the risk, for the rest of the history.',
   },
   night: {
-    name: 'The Long Night', short: 'Jump drives fail and the comm lines go dark for 50 to 250 years. Every world is on its own until the dawn.',
-    trigger: USUAL,
-    happens: 'Jump drives start to fail across the map. Every comm line goes dark, so every world is out of touch. Nobody researches or settles. Income is halved. Each power loses a tech level on 1–2 on 1D6 each turn, down to 9.',
-    goal: 'Outlast it. Dawn comes after 10 + 4 × (2D6 − 2) turns: 50 to 250 years, 150 on average. Comm lines, research and settlement return; lost tech levels do not.',
+    name: 'The Long Night', short: 'Jump drives flicker, then fail for two to three centuries. Without trade, worlds go hungry and forget their skills, and the far ones stop answering to anyone.',
+    trigger: 'Once half the worlds are settled. No roll.',
+    happens: 'First the drives flicker: they fail 1 to 3 times (1D6: 1–2 once, 3–4 twice, 5–6 three times), each time for one turn longer, with a turn of light between. Then the Long Night falls for 40 + 4 × (1D6 − 1) turns: 200 to 300 years. While the drives are down, every comm line is dark, so every world is out of touch; nobody researches, settles, annexes or attacks; income is halved. In the night itself, each power loses a tech level on a 1 on 1D6 each turn, down to 9. Every settled world rolls 2D6 plus its environment (+1 for good air and water, −1 for poor, −2 for vacuum or hostile air) each turn: on 3 or less, 1D6: 1–2 it loses 1 population, 3–4 its port runs down a step (−2 on the starport, 3 steps at most), 5–6 its people lose a skill (−1 tech level, 4 at most). And each world except a capital rolls 2D6 plus half its parsecs from the capital: on 13+ it goes its own way and is non-aligned.',
+    goal: 'To disconnect the worlds. Dawn comes when the night is over: comm lines, trade, research and settlement return, and ports and skills mend one step at a time (5+ on 1D6 a turn). The worlds that left stay gone until someone brings them back.',
   },
   ascension: {
     name: 'Ascension', short: 'The first power to reach tech level 15 leaves the galaxy. Its people draw in toward the capital, world by world, and vanish, leaving empty cities and a monument behind.',

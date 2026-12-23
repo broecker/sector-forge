@@ -61,6 +61,8 @@ export interface HWorld {
   dark?: number
   /** End game: the year astronomers warned that its star is failing. It goes out 10 years later. */
   failing?: number
+  /** End game: what the Long Night took from a world without trade: ports run down (each step is −2 on the starport) and skills lost (each step is −1 tech level). They mend slowly after the dawn. */
+  decay?: number; lapse?: number
   /** End game: what a power left behind when it ascended. Its cities are a find for whoever holds them, like ruins. */
   relic?: true
   /** End game: the monument an ascended power left on its homeworld. */
@@ -169,6 +171,8 @@ export interface EndState {
   year: number; power?: number; over?: number
   /** The stars: the year of the next check, and the stars already warned of, with the year each dies and whether it blows up. */
   next?: number; doomed?: { id: WorldId; at: number; nova: boolean }[]
+  /** The Long Night: the years the drives flicker out, and the year the night itself falls. It lifts in `over`. */
+  flicker?: number[]; start?: number
 }
 
 export interface HState {
@@ -321,7 +325,7 @@ function portValue(b: Board, s: HState, id: WorldId): number {
   // A power keeps a working port on its worlds, even after a battle: Class E on a colony at least, Class C on a core world. A new seat keeps at least what it had.
   if (p) port = Math.max(port, capital && h.seat ? h.seat.port : h.pop >= CAPITAL_POP ? 7 : h.pop >= 4 ? 3 : -99)
   if (h.tl !== undefined && !p) port = h.known.length ? Math.min(port, 6) : 0 // what port there is, strangers built
-  return port
+  return port - 2 * (h.decay ?? 0) // the Long Night runs ports down, floors or not
 }
 const portOf = (b: Board, s: HState, id: WorldId) => C.starportClass(portValue(b, s, id))
 /** Make a world the seat of a power that didn't land on it: it keeps the starport it had when the turn began (or now, if nobody lived there then), leaving out what comes and goes: a depot, a naval base, battle damage. */
@@ -354,6 +358,7 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
     else if (h.border !== undefined) tech = Math.max(survive, 3, ABANDONED_TECH - Math.floor((s.year - h.border) / 10) - (h.band !== undefined ? 1 : 0))
     else if (h.tl !== undefined) tech = h.tl
     else tech = Math.max(survive, 4, Math.min(Math.max(8, ...living(s).map(x => x.tech - 1)), roll))
+    if (!p && h.lapse) tech = Math.max(survive, tech - h.lapse)
     u = { starport, size, atmosphere, hydro, population, government, law, tech }
   }
   const zone = h ? zoneOf(b, s, id, h, u) : { zone: '' as Zone, why: [] }
@@ -375,7 +380,7 @@ export function techFloor(p: Power, pop: number, capital: boolean, border: boole
   return Math.min(p.tech, Math.max(PEACE_TECH, p.tech - (pop >= 7 ? 1 : pop >= 4 ? 2 : 3) - (border ? 1 : 0) - (captive ? 1 : 0)))
 }
 /** What hard times take off: -1 for fighting in the last 10 years, -1 more for a limit cut by war damage or emigration. */
-export const hardship = (s: HState, h: HWorld) => (h.lastBattle !== undefined && s.year - h.lastBattle < 2 * YEARS ? 1 : 0) + ((h.shift ?? 0) < 0 ? 1 : 0)
+export const hardship = (s: HState, h: HWorld) => (h.lastBattle !== undefined && s.year - h.lastBattle < 2 * YEARS ? 1 : 0) + ((h.shift ?? 0) < 0 ? 1 : 0) + (h.lapse ?? 0)
 
 /** A power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland. */
 export function frontier(b: Board, s: HState, id: WorldId): boolean {
@@ -432,7 +437,9 @@ export function commsOpen(s: HState, x: WorldId, y: WorldId): boolean {
 
 /** The whole map as it stands, for drawing, listing and route finding. */
 /** The Long Night is on: every comm line is dark. */
-export const longNight = (s: HState) => !!s.ends?.night && (s.ends.night.over ?? Infinity) > s.year
+export const longNight = (s: HState) => { const e = s.ends?.night; return !!e && (!!e.flicker?.includes(s.year) || (s.year >= (e.start ?? Infinity) && s.year < (e.over ?? Infinity))) }
+/** The Long Night itself, after the flickering: the worlds feel it, and the far ones drift away. */
+export const deepNight = (s: HState) => { const e = s.ends?.night; return !!e && s.year >= (e.start ?? Infinity) && s.year < (e.over ?? Infinity) }
 export const sectorAt = (b: Board, s: HState): Sector => {
   const night = longNight(s)
   return b.stars.withWorlds(w => worldAt(b, s, w.id), (x, y) => lanesOpen(s, x.id, y.id), (x, y) => !night && commsOpen(s, x.id, y.id))
@@ -828,6 +835,7 @@ class Turn {
 
   /** Free worlds within a jump come first, then the power it gets on with worst. */
   private talk(p: Power): boolean {
+    if (this.night()) return false // nobody can get there
     const { s, b } = this, reach = new Set(this.owned[p.id].flatMap(id => b.near(id, jumpOf(p)).map(o => o.id)))
     const free = [...reach].filter(id => { const h = s.worlds[id]; return h?.pop && h.owner < 0 && h.border === undefined && h.known.includes(p.id) && (h.freed === undefined || s.year - h.freed >= 25) })
       .sort((x, y) => s.worlds[y].pop - s.worlds[x].pop || (x < y ? -1 : 1))[0]
@@ -914,7 +922,7 @@ class Turn {
    */
   private attack(p: Power): boolean {
     const { s, b } = this
-    if (p.fleet < 2) return false
+    if (p.fleet < 2 || this.night()) return false
     const options = new Map<WorldId, number>()
     for (const q of this.enemies(p)) for (const id of this.owned[p.id]) for (const o of b.near(id, jumpOf(p))) {
       const h = s.worlds[o.id]
@@ -1456,6 +1464,7 @@ class Turn {
     const settled = Object.values(s.worlds).filter(h => h.pop).length
     if (kind === 'darkness') return settled >= R.DARK_AT.share * b.base.size && d.d6() >= R.DARK_AT.roll
     if (kind === 'precursors' && !this.ruins().length) return false
+    if (kind === 'night') return Object.values(s.worlds).filter(h => h.pop).length >= R.END_AT.share * b.base.size
     if (kind === 'ascension') return living(s).some(p => !p.role && p.tech >= 15 && this.owned[p.id].length)
     return settled >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
   }
@@ -1470,14 +1479,21 @@ class Turn {
     }
     if (kind === 'filter') for (const p of living(s)) if (p.tech >= 15 && d.d6(2) >= 10) this.burn(p)
     if (kind === 'night') {
-      if ((e.over ?? 0) > s.year) {
-        for (const p of living(s)) if (p.tech > 9 && d.d6() <= 2) {
-          p.tech--; p.marks = 0
-          this.say('tech', 2, `${p.short} slips to tech level ${p.tech}`, d.pick(['The last yard that could build a jump drive closes.', 'Spare parts are cannibalised from ships that will never fly again.', 'The engineers who understood the old drives are dying, and nobody replaces them.']), [p.capital], [p.id])
-        }
-      } else if (e.power === undefined) {
+      if (e.flicker?.includes(s.year) && !e.flicker.includes(s.year - YEARS)) {
+        const first = e.flicker[0] === s.year
+        this.say('disaster', 3, 'The jump drives fail', `Every drive on the map goes dead at once, ${first ? 'and nobody knows for how long' : 'for longer this time'}. Ships in jump space do not come out.`, [], living(s).map(p => p.id))
+      } else if (e.flicker?.includes(s.year - YEARS) && !e.flicker.includes(s.year) && s.year < (e.start ?? Infinity)) {
+        this.say('diplomacy', 2, 'The drives come back', 'Ships move again, and the comm lines catch up on years of mail. Nobody trusts it to last.', [], living(s).map(p => p.id))
+      }
+      if (s.year === e.start) this.say('disaster', 4, 'The Long Night falls', 'This time the drives do not come back. Every world is on its own, for as long as it takes.', [], living(s).map(p => p.id))
+      if (deepNight(s)) this.darkYears()
+      else if ((e.over ?? Infinity) <= s.year) {
+        if (e.power === undefined) {
         e.power = -1 // the dawn is told once
-        this.say('diplomacy', 4, 'Dawn after the Long Night', `After ${s.year - e.year} years the first ships come through on schedule again, and the comm lines wake one by one.`, [], living(s).map(p => p.id), { end: true })
+          this.say('diplomacy', 4, 'Dawn after the Long Night', `After ${s.year - (e.start ?? e.year)} years the first ships come through on schedule again, and the comm lines wake one by one. Many of the worlds they reach no longer answer to anyone.`, [], living(s).map(p => p.id), { end: true })
+        }
+        // Slowly, ports are rebuilt and skills relearnt.
+        for (const h of Object.values(s.worlds)) if ((h.decay || h.lapse) && h.pop && d.d6() >= 5) { if (h.decay) h.decay--; else h.lapse!-- }
       }
     }
     if (kind === 'ascension' && e.power !== undefined && s.powers[e.power].ended === null) this.ascend(e)
@@ -1630,11 +1646,45 @@ class Turn {
     for (const o of others) this.relocate(s.powers[o])
   }
 
-  /** The Long Night falls. */
+  /** The Long Night begins: the drives flicker out 1 to 3 times, each time for longer, then fail for 200 to 300 years. */
   private fall(e: EndState) {
-    const { s, d } = this
-    e.over = s.year + (10 + 4 * (d.d6(2) - 2)) * YEARS // 10 to 50 turns: 50 to 250 years, 150 on average
-    this.say('disaster', 4, 'The Long Night falls', 'Jump drives start to fail, first on old ships, then on new ones. The comm lines go quiet. Nobody knows how long it will last.', [], living(s).map(p => p.id), { end: true })
+    const { s, d } = this, flickers = 1 + Math.floor((d.d6() - 1) / 2)
+    let at = s.year + YEARS
+    e.flicker = []
+    for (let k = 1; k <= flickers; k++) { for (let i = 0; i < k; i++) e.flicker.push(at + i * YEARS); at += (k + 1) * YEARS } // k turns dark, then a turn of light
+    e.start = at
+    e.over = at + (40 + 4 * (d.d6() - 1)) * YEARS
+    this.say('disaster', 4, 'The jump drives flicker', 'All over the map, drives misfire for a few hours and then work again. Engineers find nothing wrong. It happens again the next week.', [], living(s).map(p => p.id), { end: true })
+  }
+
+  /** A turn of the Long Night: power tech slips, worlds without trade suffer, and far worlds go their own way. */
+  private darkYears() {
+    const { s, b, d } = this
+    for (const p of living(s)) if (p.tech > 9 && d.d6() === 1) {
+      p.tech--; p.marks = 0
+      this.say('tech', 2, `${p.short} slips to tech level ${p.tech}`, d.pick(['The last yard that could build a jump drive closes.', 'Spare parts are cannibalised from ships that will never fly again.', 'The engineers who understood the old drives are dying, and nobody replaces them.']), [p.capital], [p.id])
+    }
+    // Hard years: 2D6 + the world's environment, 3 or less, and it loses people, its port runs down, or its skills fade.
+    const hit: Record<'people' | 'port' | 'skill', WorldId[]> = { people: [], port: [], skill: [] }
+    for (const [id, h] of Object.entries(s.worlds)) {
+      if (!h.pop || d.d6(2) + environment(b.stars.world(id)!) > 3) continue
+      const r = d.d6()
+      if (r <= 2 && h.pop > 1) { h.pop--; h.marks = 0; hit.people.push(id) }
+      else if (r <= 4 && (h.decay ?? 0) < 3) { h.decay = (h.decay ?? 0) + 1; hit.port.push(id) }
+      else if ((h.lapse ?? 0) < 4) { h.lapse = (h.lapse ?? 0) + 1; hit.skill.push(id) }
+    }
+    const few = (ids: WorldId[]) => ids.length > 5 ? list([...ids.slice(0, 4).map(id => this.name(id)), `${ids.length - 4} other worlds`]) : list(ids.map(id => this.name(id)))
+    const parts = [hit.people.length && `people go hungry on ${few(hit.people)}`, hit.port.length && `ports run down on ${few(hit.port)}`, hit.skill.length && `skills are lost on ${few(hit.skill)}`].filter(Boolean) as string[]
+    const all = [...hit.people, ...hit.port, ...hit.skill], hurt = [...new Set(all.map(id => s.worlds[id].owner).filter(o => o >= 0))]
+    if (parts.length) this.say('disaster', 2, 'Hard years without trade', `${parts.join('; ').replace(/^./, c => c.toUpperCase())}.`, all, hurt)
+    // Far worlds drift away: 2D6 + half the parsecs to the capital, 13+.
+    for (const p of living(s)) {
+      const seat = b.base.get(p.capital)!, gone = this.owned[p.id].filter(id => id !== p.capital && d.d6(2) + Math.floor(distance(seat, b.base.get(id)!) / 2) >= 13)
+      if (!gone.length) continue
+      for (const id of gone) { const h = s.worlds[id]; Object.assign(h, { owner: INDEPENDENT, freed: s.year, unrest: 0, naval: false, scout: false }); delete h.gov }
+      this.say('revolt', gone.length >= 3 ? 3 : 2, `${gone.length} ${p.short} ${gone.length === 1 ? 'world goes its' : 'worlds go their'} own way`, `${few(gone)} ${gone.length === 1 ? 'has' : 'have'} heard nothing from ${this.name(p.capital)} in years, and ${gone.length === 1 ? 'stops' : 'stop'} waiting.`, gone, [p.id])
+      this.sort()
+    }
   }
 
   /** The most advanced power leaves, half its worlds at a time, the capital last. */

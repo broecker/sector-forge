@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.23, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.24, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 

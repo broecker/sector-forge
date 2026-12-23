@@ -546,17 +546,24 @@ test('end game: dead stars stay dead and closed', () => {
   }
 })
 
-test('end game: the Long Night darkens every comm line, stops research and settlement, then lifts', () => {
-  const { b, frames, at, last } = ending('night', 'first light', 100)
+test('end game: the Long Night flickers, falls for 200 to 300 years, breaks the powers up, then lifts', () => {
+  const { b, frames, at, last } = ending('night', 'first light', 140)
   const e = last.ends!.night!
-  assert.ok(e.over! > e.year)
-  for (const s of frames.filter(f => f.ends?.night && f.year > e.year && f.year < e.over!)) {
+  // Triggered by half the worlds settled, no roll.
+  assert.ok(Object.values(frames[at - 1].worlds).filter(h => h.pop).length < b.base.size / 2)
+  assert.ok(e.flicker!.length >= 1 && e.flicker!.length <= 6 && e.flicker!.every(y => y < e.start!))
+  assert.ok(e.over! - e.start! >= 200 && e.over! - e.start! <= 300)
+  for (const s of frames.filter(f => H.longNight(f))) {
     assert.equal(H.sectorAt(b, s).comms.length, 0)
-    assert.ok(!s.events.some(v => v.turn === s.turn && (v.kind === 'colony' && v.title.endsWith('settled'))), `settled in ${s.year}`)
+    assert.ok(!s.events.some(v => v.turn === s.turn && ((v.kind === 'colony' && v.title.endsWith('settled')) || v.battle)), `settled or fought in ${s.year}`)
   }
+  const night = frames.filter(f => H.deepNight(f))
+  assert.ok(night.length >= 40)
+  assert.ok(last.events.filter(v => v.title.endsWith('own way')).length >= 3)
+  assert.ok(last.events.some(v => v.title === 'Hard years without trade'))
+  assert.ok(Object.values(night[night.length - 1].worlds).some(h => h.decay || h.lapse))
   assert.ok(last.events.some(v => v.title === 'Dawn after the Long Night'))
   assert.ok(H.sectorAt(b, last).comms.length > 0)
-  assert.ok(at > 0)
 })
 
 test('end game: Ascension begins at tech level 15, withdraws toward the capital and leaves a monument', () => {
