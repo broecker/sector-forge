@@ -215,3 +215,21 @@ test('clustered stars: same seed same map, about the book density, nested by den
   assert.ok(lumpy.sd > even.sd * 2, `spread ${lumpy.sd} against ${even.sd}`)
   assert.equal(C.Sector.generate(C.newConfig('lumpy')).config.layout, undefined)
 })
+
+test('print: a report for one year, in black and white, with a gazetteer entry for every system', async () => {
+  const H = await import('../src/history.ts')
+  const { printHtml, PRINT_CSS } = await import('../src/print.ts')
+  const b = new H.Board(C.Sector.generate(C.newConfig('first light')), { powers: 3, run: 1 })
+  let s = H.begin(b)
+  for (let i = 0; i < 30; i++) s = H.step(b, s)
+  const now = H.sectorAt(b, s)
+  const all = printHtml(b, s, now, { subsector: null }, PRINT_CSS), one = printHtml(b, s, now, { subsector: 2 }, PRINT_CSS)
+  assert.equal((all.match(/class="entry"/g) ?? []).length, now.worlds.length)
+  assert.equal((one.match(/class="entry"/g) ?? []).length, now.worlds.filter(w => C.subsectorIndex(w, now.shape) === 2).length)
+  assert.ok(all.includes('The powers') && all.includes('Important events') && all.includes(`Year ${s.year}`))
+  for (const p of H.living(s)) assert.ok(all.includes(p.name))
+  // Only black, white and greys.
+  for (const c of (all + PRINT_CSS).match(/#[0-9a-f]{3,6}\b/gi) ?? []) assert.ok(/^#(000|fff|333|555|666|999)$/i.test(c), c)
+  // The book map prints too, without a history.
+  assert.ok(printHtml(null, null, C.Sector.generate(C.newConfig('first light')), { subsector: 0 }, PRINT_CSS).includes('Gazetteer'))
+})

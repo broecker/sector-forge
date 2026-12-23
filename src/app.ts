@@ -8,6 +8,7 @@ import { ENDINGS, FORMS, NUMBERS, TABLES, signed, type Ending, type NumberKey, t
 import { brief, campaignText, moments, type Brief, type Moment, type Note } from './campaign.ts'
 import { ALL, GROUPS, groupOf, svg, type Group } from './news.ts'
 import { realms, type Realm, type Wilds } from './territory.ts'
+import { PRINT_CSS, printHtml } from './print.ts'
 
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E
 const plural = (n: number, one: string, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
@@ -757,6 +758,10 @@ function setupFields() {
   $('npowers').innerHTML = Array.from({ length: 6 }, (_, i) => `<option value="${i + 1}"${i + 1 > most ? ' disabled' : ''}>${i + 1}</option>`).join('')
   $<HTMLSelectElement>('npowers').value = String(state.history.powers)
   $('zones').parentElement!.hidden = state.mode === 'history'
+  const ps = $<HTMLSelectElement>('pscope'), keep = ps.value, here = state.selected ? sector.world(state.selected) : undefined
+  ps.innerHTML = `<option value="all">Everything: ${sizeName(c.size)}</option>${sector.subsectors.map((name, i) => `<option value="${i}">Subsector ${'ABCDEFGHIJKLMNOP'[i]}: ${name}</option>`).join('')}`
+  ps.value = keep && [...ps.options].some(o => o.value === keep) ? keep : here && sector.subsectors.length > 1 ? String(C.subsectorIndex(here, sector.shape)) : 'all'
+  $('printgo').textContent = state.mode === 'history' ? `Print year ${past()?.year ?? 0}` : 'Print'
   const ends = state.history.endgame ?? []
   $('endgame').hidden = state.mode !== 'history'
   $('endgame').innerHTML = `<legend>End game</legend><p class="soft">Each ticked ending begins when its own trigger is met, so several can happen in one history. The Rules tab has the details.</p>${(Object.keys(ENDINGS) as Ending[]).map(k => `<label class="check ending"><input type="checkbox" data-end="${k}"${ends.includes(k) ? ' checked' : ''}><span><b>${ENDINGS[k].name}</b><span class="soft">${ENDINGS[k].short}</span><span class="when">Trigger: ${ENDINGS[k].trigger.replace(/ With this ending.*$/, '')}</span></span></label>`).join('')}`
@@ -1204,6 +1209,20 @@ function listen() {
     newSector(`${C.rollName(d)} ${C.rollName(d)}`.toLowerCase())
     state.tab = 'log'
     refresh()
+  })
+  // Print: the report goes into a hidden part of the page that only the printer sees.
+  const report = () => { const v = $<HTMLSelectElement>('pscope').value; return printHtml(state.mode === 'history' ? board : null, past() ?? null, sector, { subsector: v === 'all' ? null : Number(v) }, PRINT_CSS) }
+  on('printgo', 'click', () => {
+    const doc = new DOMParser().parseFromString(report(), 'text/html')
+    $('print').innerHTML = `<style>${PRINT_CSS}</style><div class="print">${doc.body.innerHTML}</div>`
+    try { window.print() } catch { toast('This browser blocked printing here. Use Save as a page, then print that.') }
+  })
+  on('psave', 'click', () => {
+    const a = document.createElement('a'), year = past()?.year
+    a.href = URL.createObjectURL(new Blob([report()], { type: 'text/html' }))
+    a.download = `${sector.name}${year !== undefined ? ` year ${year}` : ''}.html`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000)
   })
   on('cjson', 'click', () => copy(JSON.stringify({ ...C.exportSector(sector), ...(past() ? { history: { config: board!.config, state: past() } } : {}) }), 'the map as JSON'))
   on('ctext', 'click', () => copy(C.sectorText(sector), 'the world list'))

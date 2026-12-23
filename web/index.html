@@ -162,6 +162,9 @@ button.wl{display:inline;border:0;background:none;padding:0;min-height:0;font:in
     </div>
     <h3>Take it with you</h3>
     <div class="row" style="margin-top:8px"><button id="cbrief2">Copy campaign start</button><button id="cjson">Copy map as JSON</button><button id="ctext">Copy world list</button></div>
+    <h3>Print</h3>
+    <p class="soft">A report for the year on the map: maps, the powers, the important events, and a gazetteer of every system with a short history. Black and white.</p>
+    <div class="row" style="margin-top:8px;align-items:end"><label>What to print<select id="pscope"></select></label><button class="go" id="printgo">Print</button><button id="psave">Save as a page</button></div>
     <div id="manual"></div>
     <h3>House rules</h3>
     <p>The worlds follow the Cepheus Engine rules. Where those rules leave a choice to the Referee, this map decides:</p>
@@ -185,6 +188,8 @@ button.wl{display:inline;border:0;background:none;padding:0;min-height:0;font:in
     </details>
   </div>
 </section>
+<div id="print"></div>
+<style>#print{display:none}@media print{body{display:block!important;height:auto!important;overflow:visible!important;background:#fff!important}body>*:not(#print){display:none!important}#print{display:block!important}}</style>
 <script>%%SCRIPT%%</script>
 </body>
 </html>

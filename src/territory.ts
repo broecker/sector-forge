@@ -5,10 +5,10 @@ import { bandsOf, frontier, living, warBetween, type Board, type HState } from '
 export interface Realm { id: number; colour: number; /** Born on the map, so drawn hatched. */ hatched: boolean; name: string; fill: Path2D; /** The same hexes split in two: claimed by an interior world, or by a world on the frontier. */ inner: Path2D; edge: Path2D; border: Path2D; /** The part of the border that faces an enemy. */ front: Path2D; x: number; y: number; worlds: number }
 
 const S3 = Math.sqrt(3)
-const WILD = -2
+export const WILD = -2
 /** Corners of a hex of radius 1, and the neighbour across each edge (corner i to i+1). */
-const CORNERS = [[1, 0], [0.5, S3 / 2], [-0.5, S3 / 2], [-1, 0], [-0.5, -S3 / 2], [0.5, -S3 / 2]]
-const across = (h: C.Hex, i: number): C.Hex => {
+export const CORNERS = [[1, 0], [0.5, S3 / 2], [-0.5, S3 / 2], [-1, 0], [-0.5, -S3 / 2], [0.5, -S3 / 2]]
+export const across = (h: C.Hex, i: number): C.Hex => {
   const low = h.q & 1
   return [{ q: h.q + 1, r: h.r + low }, { q: h.q, r: h.r + 1 }, { q: h.q - 1, r: h.r + low }, { q: h.q - 1, r: h.r + low - 1 }, { q: h.q, r: h.r - 1 }, { q: h.q + 1, r: h.r + low - 1 }][i]
 }
@@ -16,8 +16,8 @@ const across = (h: C.Hex, i: number): C.Hex => {
 /** Borderlands, whoever or whatever runs them. */
 export interface Wilds { fill: Path2D; border: Path2D; bands: { name: string; x: number; y: number }[] }
 
-/** A hex goes to the nearest settled world, up to 1 parsec away, or 2 for worlds of a million people or more. */
-export function realms(b: Board, s: HState): { land: Realm[]; wilds: Wilds } {
+/** A hex goes to the nearest settled world, up to 1 parsec away, or 2 for worlds of a million people or more. Owner WILD is borderland. */
+export function claims(b: Board, s: HState): Map<string, { h: C.Hex; owner: number; rank: number; id: string }> {
   const claim = new Map<string, { h: C.Hex; owner: number; rank: number; id: string }>()
   for (const [id, w] of Object.entries(s.worlds)) {
     if (!w.pop) continue
@@ -27,6 +27,11 @@ export function realms(b: Board, s: HState): { land: Realm[]; wilds: Wilds } {
       if (rank < (claim.get(key)?.rank ?? Infinity)) claim.set(key, { h, owner: w.border !== undefined ? WILD : w.owner, rank, id })
     }
   }
+  return claim
+}
+
+export function realms(b: Board, s: HState): { land: Realm[]; wilds: Wilds } {
+  const claim = claims(b, s)
   const out = new Map<number, Realm>(), centre = new Map<number, [number, number, number]>()
   for (const p of living(s)) out.set(p.id, { id: p.id, colour: p.colour, hatched: !p.from, name: p.name, fill: new Path2D(), inner: new Path2D(), edge: new Path2D(), border: new Path2D(), front: new Path2D(), x: 0, y: 0, worlds: p.worlds })
   const wilds: Wilds = { fill: new Path2D(), border: new Path2D(), bands: bandsOf(s).map(x => { const w = b.base.get(x.base)!; return { name: x.name, x: w.q * 1.5, y: S3 * (w.r + (w.q & 1) / 2) } }) }
