@@ -33,8 +33,8 @@ interface State {
   needFuel: boolean
   trade: 'off' | 'main' | 'all'
   comms: boolean
-  /** What the map shades: the powers (unset), people per hex as a heatmap, or each power's heartland and frontier. */
-  layer?: 'people' | 'frontier'
+  /** What the map shades: the powers (unset), people per hex as a heatmap, each power's heartland and frontier, or each world's tech level. */
+  layer?: 'people' | 'frontier' | 'tech'
   full: boolean
   /** Map point at the centre of the view, in hex radii, and the hex radius in pixels. */
   view: { x: number; y: number; zoom: number } | null
@@ -104,6 +104,9 @@ function colours() {
 /** The population layer: 13 steps of one blue, from 100 people a hex to ten billion. */
 const HEAT_STEPS = 13, HEAT_FROM = 2, HEAT_TO = 10
 let ink = colours()
+/** The tech layer on the same ramp, spread over the levels that matter: TL 6 or less is the palest step, TL 15 the darkest. */
+const TECH_FROM = 6, TECH_TO = 15
+const techStep = (tl: number) => Math.round((C.clamp(tl, TECH_FROM, TECH_TO) - TECH_FROM) / (TECH_TO - TECH_FROM) * (HEAT_STEPS - 1))
 const heatStep = (v: number) => Math.round((C.clamp(v, HEAT_FROM, HEAT_TO) - HEAT_FROM) / (HEAT_TO - HEAT_FROM) * (HEAT_STEPS - 1))
 let heatOf: { sector: C.Sector; cells: [C.Hex, number][] } | null = null
 /** People per hex: a world's own hex, and a faint halo of a hundredth as many in the hexes next to it. Log10 of the total, from 1,000 up. */
@@ -165,9 +168,13 @@ function paint() {
     ctx.moveTo(cx + R, cy); ctx.lineTo(cx + a, cy + b); ctx.lineTo(cx - a, cy + b)
     ctx.lineTo(cx - R, cy); ctx.lineTo(cx - a, cy - b); ctx.lineTo(cx + a, cy - b); ctx.closePath()
   }
-  const then = past(), heat = state.layer === 'people', reach = state.layer === 'frontier' && !!then
-  // The population layer replaces the powers' colours, and goes under everything.
-  if (heat) {
+  const then = past(), heat = state.layer === 'people' || state.layer === 'tech', reach = state.layer === 'frontier' && !!then
+  // The population and tech layers replace the powers' colours, and go under everything.
+  if (state.layer === 'tech') {
+    const steps: C.Hex[][] = Array.from({ length: HEAT_STEPS }, () => [])
+    for (const w of sector.worlds) if (w.population && onScreen(X(px(w)), Y(py(w)), R * 2)) steps[techStep(w.tech)].push(w)
+    steps.forEach((list, i) => { if (!list.length) return; ctx.beginPath(); for (const h of list) hexPath(h); ctx.fillStyle = ink[`h${i}`]; ctx.fill() })
+  } else if (heat) {
     const steps: C.Hex[][] = Array.from({ length: HEAT_STEPS }, () => [])
     for (const [h, n] of heatCells()) if (onScreen(X(px(h)), Y(py(h)), R * 2)) steps[heatStep(n)].push(h)
     steps.forEach((list, i) => { if (!list.length) return; ctx.beginPath(); for (const h of list) hexPath(h); ctx.fillStyle = ink[`h${i}`]; ctx.fill() })
@@ -419,11 +426,14 @@ function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt
       ctx.moveTo(x, y - k); ctx.lineTo(x + k, y); ctx.lineTo(x, y + k); ctx.lineTo(x - k, y); ctx.closePath()
     } else ctx.arc(x, y, size, 0, 7)
     const airless = w.atmosphere <= 1 || (w.atmosphere >= 10 && w.atmosphere <= 12)
-    ctx.fillStyle = state.layer === 'people' ? ink.bg : state.layer === 'frontier' && then ? (power && (power.capital === w.id || h!.pop >= 7) ? ink.ink : ink.bg) : then ? (power ? tint(power.colour) : h?.band !== undefined ? ink.ink : ink.bg) : airless ? ink.bg : w.hydro ? ink.blue : ink.dry
+    const tech = state.layer === 'tech' && w.population > 0 && !w.natives && R >= 16
+    if (tech) { ctx.beginPath(); ctx.arc(x, y, R * 0.23, 0, 7) } // room for the tech level inside
+    ctx.fillStyle = state.layer === 'people' || state.layer === 'tech' ? ink.bg : state.layer === 'frontier' && then ? (power && (power.capital === w.id || h!.pop >= 7) ? ink.ink : ink.bg) : then ? (power ? tint(power.colour) : h?.band !== undefined ? ink.ink : ink.bg) : airless ? ink.bg : w.hydro ? ink.blue : ink.dry
     ctx.fill()
     ctx.strokeStyle = ink.ink
     ctx.lineWidth = Math.max(0.8, R * 0.035)
     ctx.stroke()
+    if (tech) { font(R * (w.tech >= 10 ? 0.26 : 0.3), 600); ctx.fillStyle = ink.ink; ctx.fillText(String(w.tech), x, y + R * 0.01) }
   }
   if (R < 16) return
   ctx.fillStyle = ink.ink
@@ -711,7 +721,10 @@ function refresh() {
   const layer = $<HTMLSelectElement>('layer'), byPower = state.mode === 'history'
   layer.querySelector<HTMLOptionElement>('[value=frontier]')!.disabled = !byPower
   layer.value = state.layer === 'frontier' && !byPower ? '' : state.layer ?? ''
-  $('legend').hidden = state.layer !== 'people'
+  $('legend').hidden = state.layer !== 'people' && state.layer !== 'tech'
+  const techKey = state.layer === 'tech', mark = (label: string, at: number) => `<span style="left:${(at * 100).toFixed(1)}%">${label}</span>`
+  $('legendtitle').textContent = techKey ? 'Tech level of each world' : 'People in each hex'
+  $('legendticks').innerHTML = techKey ? [6, 9, 12, 15].map(tl => mark(`${tl === 6 ? '≤ ' : ''}TL ${tl}`, (techStep(tl) + 0.5) / HEAT_STEPS)).join('') : mark('1,000', 0.125) + mark('1 million', 0.5) + mark('1 billion', 0.875)
   $('reach').hidden = !(state.layer === 'frontier' && byPower)
   $<HTMLSelectElement>('marks').value = state.marks
   $('marks').hidden = state.mode !== 'history'

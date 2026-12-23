@@ -54,10 +54,10 @@ header p{flex:1;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:e
   <div class="tools" id="layers">
     <select id="trade" aria-label="Trade lanes"><option value="off">Trade off</option><option value="main">Main trade</option><option value="all">All trade</option></select>
     <button id="comms" aria-pressed="true">Comms</button>
-    <select id="layer" aria-label="What the map shades"><option value="">Powers</option><option value="people">People</option><option value="frontier">Frontiers</option></select>
+    <select id="layer" aria-label="What the map shades"><option value="">Powers</option><option value="people">People</option><option value="frontier">Frontiers</option><option value="tech">Tech level</option></select>
     <select id="marks" aria-label="Marks on the map"><option value="now">New events</option><option value="all">+ old battles</option><option value="off">No marks</option></select>
   </div>
-  <div id="legend" hidden><b>People in each hex</b><div class="ramp"></div><div class="ticks"><span style="left:12.5%">1,000</span><span style="left:50%">1 million</span><span style="left:87.5%">1 billion</span></div></div>
+  <div id="legend" hidden><b id="legendtitle">People in each hex</b><div class="ramp"></div><div class="ticks" id="legendticks"><span style="left:12.5%">1,000</span><span style="left:50%">1 million</span><span style="left:87.5%">1 billion</span></div></div>
   <div id="reach" hidden><b>Heartland and frontier</b><ul><li><i class="sw heart"></i>Heartland</li><li><i class="sw edge"></i>Frontier: within 2 parsecs of another power's world</li><li><i class="sw wild"></i>Borderland</li><li><i class="dot core"></i>Capital or core world</li><li><i class="dot"></i>Colony or outpost</li></ul></div>
   <div id="toast" role="status"><span></span><button hidden>Undo</button></div>
 </main>
