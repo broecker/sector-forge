@@ -721,7 +721,7 @@ function setupFields() {
   $('zones').parentElement!.hidden = state.mode === 'history'
   const ends = state.history.endgame ?? []
   $('endgame').hidden = state.mode !== 'history'
-  $('endgame').innerHTML = `<legend>End game</legend><p class="soft">Once half the worlds are settled, one of the ticked endings may begin: 2D6 each turn, 10+, and the dice pick which. The Rules tab explains each.</p>${(Object.keys(ENDINGS) as Ending[]).map(k => `<label class="check"><input type="checkbox" data-end="${k}"${ends.includes(k) ? ' checked' : ''}>${ENDINGS[k].name}</label>`).join('')}`
+  $('endgame').innerHTML = `<legend>End game</legend><p class="soft">Once half the worlds are settled, one of the ticked endings may begin: 2D6 each turn, 10+, and the dice pick which. The Rules tab explains each.</p>${(Object.keys(ENDINGS) as Ending[]).map(k => `<label class="check ending"><input type="checkbox" data-end="${k}"${ends.includes(k) ? ' checked' : ''}><span><b>${ENDINGS[k].name}</b><span class="soft">${ENDINGS[k].short}</span></span></label>`).join('')}`
   for (const id of ['rerun', 'cbrief2']) $(id).hidden = state.mode !== 'history'
 }
 
