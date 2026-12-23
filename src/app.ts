@@ -409,13 +409,14 @@ function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt
     if (R >= 24) { font(R * 0.26, 500); ctx.fillStyle = ink.soft; ctx.fillText(w.name, x, y + R * 0.42, R * 1.45) }
     return
   }
-  if (then && h?.monument && R >= 7) {
-    // An ascended power's monument: a small obelisk beside the world.
-    const k = Math.max(4, R * 0.16), mx = x + R * 0.34, my = y + R * 0.06
+  // Small obelisks beside the world: solid for an ascended power's monument, hollow for a precursor ruin somebody has found.
+  const ruin = then && board?.config.endgame?.includes('precursors') && board.luck.get(w.id)!.site === 'ruins' && !!h?.known.length
+  if (then && (h?.monument || ruin) && R >= 5) {
+    const k = Math.max(4.5, R * 0.16), mx = x + R * 0.34 + Math.max(0, 6 - R * 0.34), my = y + R * 0.06
     ctx.beginPath()
-    ctx.moveTo(mx, my - k * 1.4); ctx.lineTo(mx + k * 0.4, my + k * 0.6); ctx.lineTo(mx - k * 0.4, my + k * 0.6); ctx.closePath()
-    ctx.fillStyle = ink.ink
-    ctx.fill()
+    ctx.moveTo(mx, my - k * 1.4); ctx.lineTo(mx + k * 0.42, my + k * 0.6); ctx.lineTo(mx - k * 0.42, my + k * 0.6); ctx.closePath()
+    if (h?.monument) { ctx.fillStyle = ink.ink; ctx.fill() }
+    else { ctx.fillStyle = ink.bg; ctx.fill(); ctx.strokeStyle = ink.ink; ctx.lineWidth = Math.max(1.2, R * 0.03); ctx.stroke() }
   }
   if (then && !w.population) {
     // Nobody lives here: a faint ring, or just a speck if nobody has even looked.
@@ -551,6 +552,7 @@ function worldPanel() {
     ${w.population ? row('Government', T.GOVERNMENTS[w.government]) + row('Law level', `${w.law}. ${law ? 'Banned up to: ' + T.LAWS[law].toLowerCase().replace('wmd', 'WMD') : T.LAWS[0]}`) + row('Tech level', String(w.tech)) : ''}
     ${bases ? row('Bases', bases) : ''}
     ${h?.pop ? row('In the game', `${h.pop >= 7 ? 'Core world' : h.pop >= 4 ? 'Colony' : 'Outpost'}, population ${h.pop} with ${plural(h.marks ?? 0, 'growth mark')}${Hist.canGrow(board!, w.id, h) ? `, can grow to ${board!.cap(w.id, h)}` : ', fully grown'}. ${h.owner >= 0 ? `Pays ${Hist.worldIncome(board!, then!, w.id)} RU a turn${h.unrest ? ' because of unrest' : ''}` : ''}`) : then && board!.cap(w.id, h) ? row('In the game', `Can grow to ${board!.cap(w.id, h)}`) : ''}
+    ${board?.config.endgame?.includes('precursors') && board.luck.get(w.id)!.site === 'ruins' && h?.known.length ? row('Precursors', then!.ends?.precursors ? `A precursor ruin. It woke in ${then!.ends.precursors.year}.` : `A precursor ruin, dormant. ${[...board.luck.entries()].filter(([id, l]) => l.site === 'ruins' && !then!.worlds[id]?.known.length && then!.worlds[id]?.dark === undefined).length || 'No'} more ${[...board.luck.entries()].filter(([id, l]) => l.site === 'ruins' && !then!.worlds[id]?.known.length).length === 1 ? 'is' : 'are'} still to be found.`) : ''}
     ${h?.monument ? row('Monument', `Left by the ${h.monument.name} when they ascended in ${h.monument.year}`) : ''}
     ${h?.relic ? row('Relics', `Cities and ports left behind by an Ascension. They count as ruins for whoever holds the world: +1 on Research`) : ''}
     ${h?.failing !== undefined && h.dark === undefined ? row('Star', `Failing since ${h.failing}. It goes out in ${h.failing + 2 * Hist.YEARS}${h.pop ? ', and the evacuation has begun' : ''}.`) : ''}
