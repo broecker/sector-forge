@@ -504,11 +504,11 @@ At setup, tick any of the endings below. Each has three parts: what sets it off,
 
 ### Precursors wake
 
-**Trigger:** Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+. With this ending in play the map holds at least one precursor ruin for each subsector.
+**Trigger:** Once every precursor ruin on the map has been found (charted by any power). No roll. With this ending in play the map holds at least one precursor ruin for each subsector.
 
-**What happens:** All the ruins switch on at once: a precursor power at tech level 15 rises at them, takes every world within 1 parsec of them except capitals, and goes to war with everyone it took worlds from. It starts with 6 squadrons and one more for each ruin, gets 1 more a turn for 10 turns (20 at most), has one more attack each turn, and is −2 on Peace rolls.
+**What happens:** All the ruins switch on at once. Everyone living on a ruin world is gone, and each power that held ruin worlds loses the same share of its fleet as the share of its worlds it lost. A precursor power at tech level 15 holds every ruin world, each with 5 population or more (up to 7), with 20 squadrons plus 3 for each ruin, and governs from the ruin with the most others within 4 parsecs. It is at war with every power that lost a world to it, and with every power it can reach, until its empire is whole. Until then it gets 3 more squadrons every turn (50 at most) and one more attack each turn, and is −2 on Peace rolls. Its old technology gives it +2 in every battle, attacking or defending, for good.
 
-**Goal:** None set. Once awake, the precursors are a power like any other, if a hard one.
+**Goal:** To unify a new precursor empire: at least 5 worlds, each within 2 parsecs of another, all joined to the capital. Then it stops calling for war and becomes a power like any other, if a hard one.
 
 ## Licence
 

@@ -203,6 +203,8 @@ export type Ending = 'interloper' | 'darkness' | 'filter' | 'night' | 'ascension
 /** The usual trigger: once half the worlds are settled, 2D6 each turn, 10+. */
 export const END_AT = { share: 0.5, roll: 10 }
 /** The Reaping comes once the map holds this many people (and 10+ on 2D6), and leaves once a tenth of them are left. */
+/** The precursors: their edge in battle, attacking or defending, and the squadrons they gain each turn until their empire is whole. */
+export const PRECURSORS = { battle: 2, reinforce: 3 }
 export const REAPING_AT = { people: 20e9, leaveAt: 0.1, battle: 3 }
 /** The stars may start to go out once this share of the worlds is settled: then 1D6 each turn, and it begins on a 6. */
 export const DARK_AT = { share: 0.75, roll: 6 }
@@ -241,9 +243,9 @@ export const ENDINGS: Record<Ending, EndingRules> = {
     goal: 'To ascend all its people from the map. When the capital is empty the power is gone for good.',
   },
   precursors: {
-    name: 'Precursors wake', short: 'Ancient ruins are scattered across the map, dormant. Then they all switch on at once, and their builders want their worlds back.',
-    trigger: `${USUAL} With this ending in play the map holds at least one precursor ruin for each subsector.`,
-    happens: 'All the ruins switch on at once: a precursor power at tech level 15 rises at them, takes every world within 1 parsec of them except capitals, and goes to war with everyone it took worlds from. It starts with 6 squadrons and one more for each ruin, gets 1 more a turn for 10 turns (20 at most), has one more attack each turn, and is −2 on Peace rolls.',
-    goal: 'None set. Once awake, the precursors are a power like any other, if a hard one.',
+    name: 'Precursors wake', short: 'Ancient ruins are scattered across the map, dormant. When the last of them is found, they all switch on at once, and their builders set out to rebuild their empire.',
+    trigger: 'Once every precursor ruin on the map has been found (charted by any power). No roll. With this ending in play the map holds at least one precursor ruin for each subsector.',
+    happens: 'All the ruins switch on at once. Everyone living on a ruin world is gone, and each power that held ruin worlds loses the same share of its fleet as the share of its worlds it lost. A precursor power at tech level 15 holds every ruin world, each with 5 population or more (up to 7), with 20 squadrons plus 3 for each ruin, and governs from the ruin with the most others within 4 parsecs. It is at war with every power that lost a world to it, and with every power it can reach, until its empire is whole. Until then it gets 3 more squadrons every turn (50 at most) and one more attack each turn, and is −2 on Peace rolls. Its old technology gives it +2 in every battle, attacking or defending, for good.',
+    goal: 'To unify a new precursor empire: at least 5 worlds, each within 2 parsecs of another, all joined to the capital. Then it stops calling for war and becomes a power like any other, if a hard one.',
   },
 }

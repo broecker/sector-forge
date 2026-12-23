@@ -473,7 +473,11 @@ test('end game: nothing without it, and each ending begins on its own trigger', 
     assert.ok(at > 0, `${kind} never began`)
     // Settled share as the turn it began closed, give or take the worlds the ending itself emptied.
     const settled = Object.values(frames[at].worlds).filter(h => h.pop || h.dark !== undefined || h.razed !== undefined || h.emptied !== undefined || h.burnt !== undefined).length / b.base.size
-    assert.ok(settled >= (kind === 'darkness' ? R.DARK_AT.share : R.END_AT.share), `${kind} began early, at ${Math.round(settled * 100)}% settled`)
+    const e = frames[at].ends![kind]!
+    if (kind === 'interloper') assert.ok(e.people! >= R.REAPING_AT.people, `the Reaping came at ${e.people} people`)
+    else if (kind === 'ascension') assert.ok(frames[at].powers.some(p => p.tech >= 15), 'Ascension without tech level 15')
+    else if (kind === 'precursors') assert.ok([...b.base.keys()].filter(id => b.luck.get(id)!.site === 'ruins').every(id => frames[at].worlds[id].known.length))
+    else assert.ok(settled >= (kind === 'darkness' ? R.DARK_AT.share : R.END_AT.share), `${kind} began early, at ${Math.round(settled * 100)}% settled`)
     assert.ok(frames[at].events.some(e => e.end && e.turn === at), `${kind} has no opening event`)
   }
 })
@@ -590,13 +594,26 @@ test('end game: Ascension begins at tech level 15, withdraws toward the capital 
   assert.equal(last.worlds[p.capital].pop === 0 || last.worlds[p.capital].owner !== p.id, true)
 })
 
-test('end game: precursor ruins are seeded, and wake as a tech level 15 power holding them', () => {
-  const { b, frames, at } = ending('precursors')
+test('end game: the precursors wake when the last ruin is found, take every ruin world, and unify an empire', () => {
+  const { b, frames, at, last } = ending('precursors', 'tharnus zecusus', 60)
   const ruins = [...b.base.keys()].filter(id => b.luck.get(id)!.site === 'ruins')
   assert.ok(ruins.length >= 4)
+  // Trigger: the turn before, at least one ruin was still unfound; now all are.
+  assert.ok(ruins.some(id => !frames[at - 1].worlds[id]?.known.length))
+  assert.ok(ruins.every(id => frames[at].worlds[id]?.known.length))
   const s = frames[at], p = s.powers.find(x => x.role === 'precursor')!
   assert.equal(p.tech, 15)
-  assert.ok(ruins.filter(id => s.worlds[id]?.owner === p.id).length >= ruins.length - 1)
+  for (const id of ruins) {
+    assert.equal(s.worlds[id].owner, p.id)
+    assert.ok(s.worlds[id].pop >= 5)
+  }
+  // Powers that held ruin worlds lost squadrons with them.
+  const losers = new Set(ruins.map(id => frames[at - 1].worlds[id]).filter(h => h?.pop && h.owner >= 0).map(h => h.owner))
+  for (const o of losers) assert.ok(s.powers[o].fleet <= frames[at - 1].powers[o].fleet, `${s.powers[o].name} kept its fleet`)
+  // Goal: one empire, then it stops calling for war.
+  const e = last.ends!.precursors!
+  assert.ok(e.over !== undefined, 'never unified')
+  assert.ok(last.events.some(v => v.title === `The ${p.name} is whole`))
 })
 
 test('end game: the great filter speeds research, and a power at tech level 15 can burn', () => {

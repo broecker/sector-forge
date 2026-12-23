@@ -945,7 +945,8 @@ class Turn {
     const { s, b } = this, h = s.worlds[id], war = warBetween(s, p.id, q.id)!, name = this.name(id), capital = q.capital === id
     const defenders = this.guard(p, q, id), recent = h.lastBattle !== undefined && s.year - h.lastBattle <= 2 * YEARS, naval = h.naval
     const odds = R.ODDS.find(o => !defenders || attackers / defenders >= o.atLeast)!
-    const r = this.roll('battle', odds.dm, clamp(p.tech - q.tech, -2, 2), p.traits.war - q.traits.war, h.pop >= 7 ? -1 : 0, h.naval ? -2 : 0, capital ? -2 : 0, p.role === 'interloper' ? R.REAPING_AT.battle : 0)
+    const r = this.roll('battle', odds.dm, clamp(p.tech - q.tech, -2, 2), p.traits.war - q.traits.war, h.pop >= 7 ? -1 : 0, h.naval ? -2 : 0, capital ? -2 : 0, p.role === 'interloper' ? R.REAPING_AT.battle : 0,
+      p.role === 'precursor' ? R.PRECURSORS.battle : 0, q.role === 'precursor' ? -R.PRECURSORS.battle : 0)
     const won = r.n >= 3
     const lost = Math.min(attackers, r.n === 0 ? Math.ceil(attackers / 2) : r.n === 1 ? Math.ceil(attackers / 3) : r.n <= 3 ? 1 : 0)
     const killed = Math.min(defenders, r.n === 5 ? defenders : r.n === 4 ? Math.ceil(defenders / 2) : r.n >= 2 ? 1 : 0)
@@ -1469,7 +1470,7 @@ class Turn {
     const { s, b, d } = this
     const settled = Object.values(s.worlds).filter(h => h.pop).length
     if (kind === 'darkness') return settled >= R.DARK_AT.share * b.base.size && d.d6() >= R.DARK_AT.roll
-    if (kind === 'precursors' && !this.ruins().length) return false
+    if (kind === 'precursors') { const sites = this.ruins(); return sites.length > 0 && sites.every(id => s.worlds[id]?.known.length) } // the last artifact is found
     if (kind === 'interloper') return !this.night() && peopleOf(s) >= R.REAPING_AT.people && d.d6(2) >= R.END_AT.roll // it cannot come while the drives are down
     if (kind === 'ascension') return living(s).some(p => !p.role && p.tech >= 15 && this.owned[p.id].length)
     return settled >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
@@ -1512,8 +1513,15 @@ class Turn {
     const { s, b } = this, mine = this.owned[x.id]
     const turns = (s.year - e.year) / YEARS
     if (x.role === 'interloper') { this.reap(x, e); return }
-    if (turns <= 10 && x.fleet < 20) x.fleet += 1
-    if (x.role === 'precursor' && turns > 1) return // after waking, the precursors are a power like any other, if a hard one
+    // The precursors: until their worlds are one empire, they grow stronger and fight everyone in reach. Then they are a power like any other, if a hard one.
+    if (e.over !== undefined) return
+    if (this.unified(x)) {
+      e.over = s.year
+      this.say('founding', 4, `The ${x.name} is whole`, `For the first time since they slept, every ${x.short} world can see another from its own sky. The ${x.name} stops calling for war and starts sending envoys.`, [x.capital], [x.id], { end: true })
+      return
+    }
+    if (x.fleet < 50) x.fleet += R.PRECURSORS.reinforce
+    void turns
     const reach = new Set(mine.flatMap(id => b.near(id, jumpOf(x) + 1).map(o => o.id)))
     for (const q of living(s)) {
       if (q === x || warBetween(s, x.id, q.id) || ![...reach].some(id => s.worlds[id]?.pop && s.worlds[id].owner === q.id)) continue
@@ -1796,28 +1804,41 @@ class Turn {
     const { s, b, d } = this, sites = this.ruins()
     const seat = [...sites].sort((x, y) => sites.filter(o => distance(b.base.get(o)!, b.base.get(y)!) <= 4).length - sites.filter(o => distance(b.base.get(o)!, b.base.get(x)!) <= 4).length || (x < y ? -1 : 1))[0]
     const short = d.pick(['Sleeper', 'Builder', 'Elder', 'Watcher', 'Firstborn', 'Keeper'])
+    // Whoever lived at the ruins is gone, and so are the squadrons based there: each power loses the share of its fleet that its lost worlds were.
+    const held = new Map<number, number>(), had = new Map<number, number>()
+    for (const id of sites) { const h = s.worlds[id]; if (h?.pop && h.owner >= 0 && s.powers[h.owner].ended === null) held.set(h.owner, (held.get(h.owner) ?? 0) + 1) }
+    for (const o of held.keys()) had.set(o, this.owned[o].length)
     const p = makePower(d, s, b.base.get(seat)!, s.year, short)
-    Object.assign(p, { role: 'precursor', tech: 15, treasury: 12, fleet: 6 + sites.length, marks: 0 })
+    Object.assign(p, { role: 'precursor', tech: 15, treasury: 20, fleet: 20 + 3 * sites.length, marks: 0 })
     s.powers.push(p)
     this.owned.push([])
-    const claimed = new Set([...sites, ...sites.flatMap(id => b.near(id, 1).map(o => o.id))].filter(id => s.worlds[id]?.dark === undefined && b.cap(id, s.worlds[id]) >= 1))
-    const losers = new Set<number>()
-    for (const id of claimed) {
+    let gone = 0
+    for (const id of sites) {
+      const before = this.w(id)
+      gone += before.pop ? multiplier(before.marks ?? 0) * 10 ** before.pop : 0
+      if (before.pop) this.raze(id, 'razed')
       const h = this.w(id)
-      if (h.pop && h.owner >= 0 && s.powers[h.owner].ended === null) { losers.add(h.owner); if (s.powers[h.owner].capital === id) continue } // a capital is not given up without a fight
-      Object.assign(h, { owner: p.id, unrest: 0, naval: false, scout: false, pirate: false, settled: h.settled ?? s.year, pop: Math.max(h.pop, sites.includes(id) ? 5 : 3) })
-      for (const key of ['gov', 'taken', 'takenFrom', 'freed', 'band', 'border', 'depot', 'tl', 'native'] as const) delete h[key]
-      if (!h.known.includes(p.id)) h.known.push(p.id)
+      delete h.razed
+      Object.assign(h, { owner: p.id, unrest: 0, settled: s.year, pop: Math.max(5, Math.min(CAPITAL_POP, b.cap(id, h) || 5)), known: [...new Set([...h.known, p.id])] })
     }
     makeCapital(b, seat, s.worlds[seat])
     this.sort()
     e.power = p.id
-    this.say('founding', 4, `The ${short}s wake`, `Every precursor ruin on the map lights up in the same hour. By morning the ${p.name} speaks from ${this.name(seat)}, and claims ${this.owned[p.id].length} worlds as its own.`, [seat, ...this.owned[p.id].filter(id => id !== seat)], [p.id, ...losers], { end: true })
-    for (const o of losers) {
+    for (const [o, n] of held) { const q = s.powers[o]; q.fleet -= Math.min(q.fleet, Math.ceil(q.fleet * n / Math.max(1, had.get(o)!))) }
+    const toll = gone >= 1e9 ? `${Math.round(gone / 1e9)} billion` : gone >= 1e6 ? `${Math.round(gone / 1e6)} million` : 'Thousands of'
+    this.say('founding', 4, `The ${short}s wake`, `The last precursor artifact is found, and every ruin on the map lights up in the same hour. ${gone ? `${toll} people who lived among them are simply gone, with the ships in orbit. ` : ''}By morning the ${p.name} speaks from ${this.name(seat)} and holds all ${sites.length} ruin worlds.`, sites, [p.id, ...held.keys()], { end: true })
+    for (const o of held.keys()) {
       const q = s.powers[o]
       Object.assign(this.rel(p.id, o), { contact: s.year })
       if (q.ended === null) { this.startWar(p, q, null, 'the worlds the precursors call their own'); this.relocate(q) }
     }
+  }
+
+  /** Are the precursors' worlds one empire: each within 2 parsecs of another, all joined to the capital? */
+  private unified(x: Power): boolean {
+    const { b } = this, mine = this.owned[x.id], seen = new Set([x.capital]), todo = [x.capital]
+    while (todo.length) { const at = todo.pop()!; for (const o of mine) if (!seen.has(o) && distance(b.base.get(at)!, b.base.get(o)!) <= 2) { seen.add(o); todo.push(o) } }
+    return mine.length >= 5 && mine.every(o => seen.has(o))
   }
 
   /** The interloper lands on its edge with an overwhelming fleet. */
