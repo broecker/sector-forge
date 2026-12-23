@@ -504,7 +504,7 @@ function worldPanel() {
     ${row('System', `${plural(w.gasGiants, 'gas giant')}, ${plural(w.belts, 'planetoid belt')}`)}
     ${row('Fuel', fuels[C.fuel(w)])}
     ${w.hazards.length ? row('Hazards', w.hazards.join(', ')) : ''}
-    ${h?.settled ? row('Settled', `Year ${h.settled}`) : ''}</dl>
+    ${h?.settled ? row('Settled', `Year ${h.settled}${h.why ? `, ${h.why}` : ''}`) : ''}</dl>
     ${happened}
     <div style="margin-top:16px">${trip}</div>
     <h3>${near.length ? plural(near.length, state.mode === 'book' ? 'world' : 'settled world') : state.mode === 'book' ? 'No worlds' : 'No settled worlds'} within Jump-${state.jump}</h3>

@@ -238,6 +238,7 @@ test('powers nobody plays settle good worlds first, and stepping stones get a re
     for (const [id, h] of Object.entries(s.worlds)) {
       if (!h.pop || h.owner < 0 || h.native || !h.settled || h.settled > 60) continue
       const w = b.base.get(id)!
+      if (s.events.some(e => e.title === `${w.name} settled` && e.powers[0] === h.owner)) assert.ok(h.why && s.events.some(e => e.title === `${w.name} settled` && e.text.includes(h.why!)), w.name)
       if (C.tradeCodes(w).includes('Ga')) garden++
       if (w.atmosphere <= 1 || w.atmosphere >= 10) barren++
       if (h.depot && h.border === undefined) { stones++; assert.ok('ABC'.includes(now.world(id)!.starport) || (h.wrecked ?? 0) > s.year, C.worldLine(now.world(id)!)) }

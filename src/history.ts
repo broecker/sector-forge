@@ -51,6 +51,8 @@ export interface HWorld {
   shift?: number
   /** Settled as a stepping stone, with a port built for through traffic: Class C at least, Class B once it is a colony. */
   depot?: boolean
+  /** Why it was settled, as a phrase: "for its water", "as a fuel stop". */
+  why?: string
 }
 
 /** A pirate band. It lives in the borderlands and is no power: no income, no diplomacy, only strength. */
@@ -690,20 +692,21 @@ class Turn {
     const rival = b.near(id, 2).map(o => s.worlds[o.id]).find(o => o?.pop && o.owner >= 0 && o.owner !== p.id && relation(s, p.id, o.owner)?.contact != null)
     const r = this.roll('settle', p.traits.explore, [5, 6, 8].includes(w.atmosphere) ? 1 : 0, w.atmosphere <= 3 || w.atmosphere >= 10 ? -1 : 0, rival ? -1 : 0)
     if (!r.n) {
-      this.say('colony', 1, `${w.name} expedition fails`, d.pick(['The survivors ask to go home.', 'The second supply ship finds nobody to supply.', 'The money runs out before the air does.']), [id], [p.id], { roll: r.note })
+      this.say('colony', 1, `${w.name} expedition fails`, `The ${p.name} sends settlers ${reasonFor(b, s, p, id, new Set(this.owned[p.id].flatMap(o => b.near(o, jumpOf(p)).map(n => n.id))))}. ` + d.pick(['The survivors ask to go home.', 'The second supply ship finds nobody to supply.', 'The money runs out before the air does.']), [id], [p.id], { roll: r.note })
       return true
     }
     // A stepping stone gets a port fit for through traffic.
-    const stone = strategic(b, s, p, id, new Set(this.owned[p.id].flatMap(o => b.near(o, jumpOf(p)).map(n => n.id)))) === 'stepping stone'
-    Object.assign(h, { owner: p.id, settled: s.year, unrest: 0, pop: Math.min(cap, r.n > 1 ? 4 : 3) })
+    const reached = new Set(this.owned[p.id].flatMap(o => b.near(o, jumpOf(p)).map(n => n.id)))
+    const stone = strategic(b, s, p, id, reached) === 'stepping stone', why = reasonFor(b, s, p, id, reached)
+    Object.assign(h, { owner: p.id, settled: s.year, unrest: 0, pop: Math.min(cap, r.n > 1 ? 4 : 3), why })
     if (stone) h.depot = true
     this.owned[p.id].push(id)
     const fix = (y: number) => { h.settled = y }
     if (rival && !warBetween(s, p.id, rival.owner)) {
       const q = s.powers[rival.owner]
       this.strain(p, q, 1, id)
-      this.say('diplomacy', 2, `Quarrel over ${w.name}`, `The ${p.name} lands settlers on ${w.name}. The ${q.name} says the world was promised to its own people.`, [id], [p.id, q.id], { roll: r.note, fix })
-    } else this.say('colony', stone ? 2 : 1, `${w.name} settled`, `The ${p.name} founds ${h.pop > 3 ? 'a colony' : 'an outpost'}, supplied from ${this.name(from)}.${stone ? ' Its port is built for the traffic that will pass through it to the stars beyond.' : ''}`, [id], [p.id], { roll: r.note, fix })
+      this.say('diplomacy', 2, `Quarrel over ${w.name}`, `The ${p.name} lands settlers on ${w.name}, ${why}. The ${q.name} says the world was promised to its own people.`, [id], [p.id, q.id], { roll: r.note, fix })
+    } else this.say('colony', stone ? 2 : 1, `${w.name} settled`, `The ${p.name} founds ${h.pop > 3 ? 'a colony' : 'an outpost'} ${why}, supplied from ${this.name(from)}.${stone ? ' Its port is built for the traffic that will pass through it to the stars beyond.' : ''}`, [id], [p.id], { roll: r.note, fix })
     return true
   }
 
@@ -1362,6 +1365,24 @@ export function strategic(b: Board, s: HState, p: Power, id: WorldId, reached: S
   if (!worthy(b, id) && b.near(id, jump).some(o => !reached.has(o.id) && open(o.id))) return 'stepping stone'
   if (w.gasGiants && !b.near(id, 2).some(o => s.worlds[o.id]?.pop && s.worlds[o.id].owner === p.id && b.base.get(o.id)!.gasGiants)) return 'fuel stop'
   return null
+}
+
+/** Why a power settles a world, as a phrase for the history: the biggest thing in its favour on the SITE_SCORE table. */
+export function reasonFor(b: Board, s: HState, p: Power, id: WorldId, reached: Set<WorldId>): string {
+  const w = b.base.get(id)!, site = b.luck.get(id)!.site, why = strategic(b, s, p, id, reached)
+  if (C.tradeCodes(w).includes('Ga')) return 'for its open land and seas'
+  if (site === 'lode') return 'for the rich strike'
+  if (why === 'stepping stone') {
+    const jump = jumpOf(p), next = b.near(id, jump).find(o => { const h = s.worlds[o.id]; return !reached.has(o.id) && !!h && !h.pop && h.known.includes(p.id) && worthy(b, o.id) })
+    return next ? `as a stepping stone to ${b.base.get(next.id)!.name}` : 'as a stepping stone'
+  }
+  if (w.hydro >= 1 && w.atmosphere >= 2 && w.atmosphere <= 9)
+    return w.hydro >= 9 ? 'for its oceans' : [5, 6, 8].includes(w.atmosphere) ? 'for its air and water' : w.atmosphere === 7 || w.atmosphere === 9 ? 'for its water, tainted air or not' : 'for its water'
+  if (site === 'ruins') return 'to study the ruins'
+  if (why === 'fuel stop') return 'as a fuel stop at its gas giant'
+  if (w.belts) return 'to mine its planetoid belts'
+  if (w.gasGiants) return 'for fuel from its gas giant'
+  return 'because nothing better was in reach'
 }
 
 /** How much a power that nobody plays wants a world, before distance (see SITE_SCORE). `reached`: worlds already within Jump range of its own. */
