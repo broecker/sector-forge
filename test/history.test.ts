@@ -182,6 +182,7 @@ test('a power’s worlds share its government and law, and zones mark frontiers 
       if (!w.population || (h.quarantine ?? 0) > s.year) continue
       if (h.owner < 0 || h.band !== undefined) {
         assert.equal(w.zone, 'R', C.worldLine(w))
+        if (h.border !== undefined) assert.ok(w.tech <= Math.max(H.ABANDONED_TECH, C.minimumTech(w.atmosphere, w.hydro, w.population)), C.worldLine(w))
         assert.equal(!!w.closed, h.border !== undefined, C.worldLine(w))
         if (!w.closed && now.trade.some(l => l.a === w.id || l.b === w.id)) freeTrade++
         free++
@@ -191,6 +192,12 @@ test('a power’s worlds share its government and law, and zones mark frontiers 
       assert.ok(w.government === p.gov || captive, `${C.worldLine(w)} under ${p.name}`)
       assert.ok(w.law <= p.law + 1 && w.law >= p.law - 3, `${C.worldLine(w)} law ${p.law}`)
       if (p.capital === w.id) assert.equal(w.law, p.law)
+      // Tech: never above the power's; in peacetime at least 8 (or the power's own, if lower), and the capital's is the power's.
+      assert.ok(w.tech <= Math.max(p.tech, C.minimumTech(w.atmosphere, w.hydro, w.population)), C.worldLine(w))
+      if (!H.hardship(s, h)) {
+        assert.ok(w.tech >= Math.min(p.tech, H.PEACE_TECH), `${C.worldLine(w)} under TL${p.tech}`)
+        if (p.capital === w.id) assert.equal(w.tech, p.tech)
+      }
       const edge = H.frontier(b, s, w.id)
       assert.equal(w.zone, edge ? 'A' : '', C.worldLine(w))
       assert.ok(!w.closed)

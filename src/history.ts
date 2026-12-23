@@ -297,11 +297,13 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
     const captive = !!p && !capital && h.gov === 6 && h.taken !== undefined && s.year - h.taken < 25
     const government = p ? (captive ? 6 : p.gov) : h.border !== undefined ? 0 : h.gov ?? clamp(luck.gov + population, 0, 15)
     const law = p ? lawOf(p, population, capital, frontier(b, s, id), captive) : government === 0 ? 0 : clamp(luck.law + government, 0, 20)
-    const best = p ? p.tech : Math.max(8, ...living(s).map(x => x.tech - 1))
-    const floor = Math.max(C.minimumTech(atmosphere, hydro, population), p ? Math.floor(best / 2) : 4)
-    let tech = Math.max(floor, Math.min(best, C.techLevel({ starport, size, atmosphere, hydro, population, government }, luck.tech)))
-    if (capital) tech = Math.max(tech, best)
-    else if (h.tl !== undefined) tech = Math.max(h.tl, p ? Math.floor(best / 2) : 0)
+    // Tech level: what the world can build and keep running itself.
+    const survive = C.minimumTech(atmosphere, hydro, population), roll = C.techLevel({ starport, size, atmosphere, hydro, population, government }, luck.tech)
+    let tech: number
+    if (p) tech = Math.max(survive, Math.max(techFloor(p, population, capital, frontier(b, s, id), captive), Math.min(p.tech, roll)) - hardship(s, h))
+    else if (h.border !== undefined) tech = Math.max(survive, 3, ABANDONED_TECH - Math.floor((s.year - h.border) / 10) - (h.band !== undefined ? 1 : 0))
+    else if (h.tl !== undefined) tech = h.tl
+    else tech = Math.max(survive, 4, Math.min(Math.max(8, ...living(s).map(x => x.tech - 1)), roll))
     u = { starport, size, atmosphere, hydro, population, government, law, tech }
   }
   const zone = h ? zoneOf(b, s, id, h, u) : { zone: '' as Zone, why: [] }
@@ -312,6 +314,18 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
     trade: C.tradeCodes(u), zone: zone.zone, hazards: zone.why, ...(h && ((h.quarantine ?? 0) > s.year || h.border !== undefined) ? { closed: true } : {}), allegiance: p?.code ?? (h?.native ? 'Al' : 'Na'), ...(h?.native ? { natives: h.native } : {}),
   }
 }
+
+/** Under peaceful, ordinary conditions no world of a power falls below this tech level. */
+export const PEACE_TECH = 8
+/** A borderland starts here and loses 1 every 10 years nobody holds it; pirates cost 1 more. */
+export const ABANDONED_TECH = 7
+/** Tech level a power's world keeps in peacetime: the power's own at the capital, -1 on a core world, -2 on a colony, -3 on an outpost, -1 more on the frontier or under occupation, and never below 8. */
+export function techFloor(p: Power, pop: number, capital: boolean, border: boolean, captive: boolean): number {
+  if (capital) return p.tech
+  return Math.min(p.tech, Math.max(PEACE_TECH, p.tech - (pop >= 7 ? 1 : pop >= 4 ? 2 : 3) - (border ? 1 : 0) - (captive ? 1 : 0)))
+}
+/** What hard times take off: -1 for fighting in the last 10 years, -1 more for a limit cut by war damage or emigration. */
+export const hardship = (s: HState, h: HWorld) => (h.lastBattle !== undefined && s.year - h.lastBattle < 2 * YEARS ? 1 : 0) + ((h.shift ?? 0) < 0 ? 1 : 0)
 
 /** A power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland. */
 export function frontier(b: Board, s: HState, id: WorldId): boolean {
