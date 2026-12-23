@@ -1555,7 +1555,7 @@ class Turn {
   /** The Long Night falls. */
   private fall() {
     const { s, d } = this
-    s.end!.over = s.year + (8 + d.d6(2)) * YEARS
+    s.end!.over = s.year + (10 + 4 * (d.d6(2) - 2)) * YEARS // 10 to 50 turns: 50 to 250 years, 150 on average
     this.say('disaster', 4, 'The Long Night falls', 'Jump drives start to fail, first on old ships, then on new ones. The comm lines go quiet. Nobody knows how long it will last.', [], living(s).map(p => p.id), { end: true })
   }
 
