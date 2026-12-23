@@ -224,6 +224,19 @@ function paint() {
     }
     ctx.restore()
   }
+  // On the Frontiers layer, Red Zone systems get a red hex of their own: non-aligned, borderland, pirate, quarantined or dead.
+  if (reach) {
+    ctx.beginPath()
+    for (const w of sector.worlds) if (w.zone === 'R' && onScreen(X(px(w)), Y(py(w)), R * 2)) hexPath(w)
+    ctx.globalAlpha = 0.3
+    ctx.fillStyle = ink.red
+    ctx.fill()
+    ctx.globalAlpha = 0.9
+    ctx.strokeStyle = ink.red
+    ctx.lineWidth = Math.min(2.5, 1 + R / 25)
+    ctx.stroke()
+    ctx.globalAlpha = 1
+  }
   const sel = state.selected ? sector.world(state.selected) : undefined
 
   // Jump range around the chosen world
