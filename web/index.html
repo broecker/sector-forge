@@ -154,6 +154,7 @@ button.wl{display:inline;border:0;background:none;padding:0;min-height:0;font:in
     <h3>Stars</h3>
     <div class="row" style="margin-top:16px">
       <label>Size<select id="size"><option value="1x1">1 subsector</option><option value="2x1">2 subsectors, 2 × 1</option><option value="2x2">4 subsectors, 2 × 2</option><option value="3x2">6 subsectors, 3 × 2</option><option value="3x3">9 subsectors, 3 × 3</option><option value="4x4">16 subsectors, a full sector</option></select></label>
+      <label>Layout<select id="layout"><option value="even">Even, as in the book</option><option value="clustered">Clustered</option></select></label>
       <label>Density<select id="density"><option value="rift">Rift, 1 in 6</option><option value="sparse">Sparse, 1 in 3</option><option value="standard">Standard, 1 in 2</option><option value="dense">Dense, 2 in 3</option></select></label>
       <label>Travel zones<select id="zones"><option value="rolled">Rolled</option><option value="all">Every Amber candidate</option><option value="none">None</option></select></label>
     </div>
@@ -166,6 +167,7 @@ button.wl{display:inline;border:0;background:none;padding:0;min-height:0;font:in
     <ul style="margin:8px 0 0;padding-left:20px">
       <li>Trade: a route runs in jumps of 1 or 2 parsecs and 4 parsecs in all. Empty worlds don’t trade, and neither do closed worlds: Red Zones on the book map, and in a history borderlands, pirate worlds and quarantine.</li>
       <li>Comms: Class A and B starports link up within 4 parsecs when no third one lies between them.</li>
+      <li>Clustered layout: instead of the same chance in every hex, a seeded fractal noise raises the chance in some places and lowers it in others, so the stars gather in clusters and chains around empty voids. Each density keeps the book’s share of worlds on average.</li>
     </ul>
     <p style="margin-top:10px"><b>As the book rolls it</b></p>
     <ul style="margin:4px 0 0;padding-left:20px"><li>Zones: each Amber candidate rolls 2D6, +1 per reason after the first. 9+ is Amber, 13+ is Red.</li></ul>

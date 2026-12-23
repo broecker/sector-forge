@@ -1,5 +1,5 @@
 // Plays many histories and adds up what matters for balance. Used by the page's Rules tab and by `node src/lab-cli.ts`.
-import { Sector, newConfig, type Density, type Size } from './core.ts'
+import { Sector, newConfig, type Density, type Layout, type Size } from './core.ts'
 import { Board, begin, bandsOf, living, step, type HState } from './history.ts'
 import { FORMS, type Tweaks } from './rules.ts'
 
@@ -25,11 +25,11 @@ export interface Result {
 }
 
 /** What the lab plays on: the same for every history in it. */
-export interface Setup { density: Density; size: Size; powers: number }
+export interface Setup { density: Density; size: Size; powers: number; layout?: Layout }
 
 /** One history, reduced to numbers. Map and history both follow from i, so two rule sets can be compared on the same maps. */
-function play(i: number, { density, size, powers }: Setup, tweaks: Tweaks) {
-  const b = new Board(Sector.generate(newConfig(`lab ${i}`, density, size)), { powers, run: 1, tweaks })
+function play(i: number, { density, size, powers, layout }: Setup, tweaks: Tweaks) {
+  const b = new Board(Sector.generate(newConfig(`lab ${i}`, density, size, layout)), { powers, run: 1, tweaks })
   let s = begin(b)
   const at: HState[] = []
   while (s.year < LAB_YEARS) { s = step(b, s); if (MARKS.includes(s.year)) at.push(s) }

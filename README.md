@@ -1,6 +1,6 @@
 # Sector Forge
 
-A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.20.
+A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.21.
 
 **Try it: https://broecker.github.io/sector-forge/** — rebuilt from `main` on every push.
 
@@ -79,6 +79,7 @@ How the code relates to the table:
 - Comm lines matter in a history. Between two powers they need a treaty (`Relation.treaty`, set by a peace or a pact) and are cut by war. A power's worlds within 2 parsecs of its comm network (`network`, `inTouch`) are in touch with the capital. The others get unrest tokens and break away first, and a power with most of its colonies out of touch rolls Unrest at +1. News between two powers that haven't met travels in 10 years instead of 20 when comm lines join their capitals.
 - Powers nobody plays rank worlds to settle with `siteValue` and the `SITE_SCORE` table: garden worlds, liquid water and rich strikes first, airless and hostile worlds last unless they are strategic outposts (`strategic`). A stepping stone, a world settled for its position, gets a port of Class C, or B once a colony (`HWorld.depot`). Each settlement records why it was made (`HWorld.why`, from `reasonFor`), shown in the log and the World tab.
 - Technology is slow: a tech level takes 40 research marks, about a century for a power that researches most turns. Contact with other powers, war, a rich strike or industrial core world, ruins and 4+ core worlds each add +1 to the Research roll.
+- Two star layouts: `even` rolls each hex alone, as the book does; `clustered` (`--layout clustered`) reads the same die as a fraction against odds set by seeded fBm value noise (`fbm`, `starChance`), about 7 hexes from one cluster to the next. Each density keeps the book's average, and thinner or smaller maps keep a subset of the same worlds.
 - Starports: a power from beyond the map lands with a Class A port. A capital won by breaking away, raised by pirates or natives, or moved after the old one fell keeps the port it had (`seat`), then gains half a class every 25 years (`SEAT_GROWTH`).
 - A world's tech level is what it can build itself. A power's worlds get at least its tech level -1 (core), -2 (colony) or -3 (outpost), -1 more on the frontier or under occupation, and never below 8 in peacetime (`techFloor`). Recent fighting and war scars take 1 each off (`hardship`); borderlands fall from 7 by 1 a decade, pirate worlds 1 lower.
 - Borderlands are worlds without an owner that have `border` set. Bands live in `state.bands` and mark their worlds with `band`. A band is not a power until it grows into one.

@@ -192,3 +192,26 @@ test('names are unique, and the export survives JSON', () => {
   assert.equal(new Set(s.worlds.map(w => w.name)).size, s.worlds.length)
   assert.deepEqual(C.Sector.generate(data.config).worlds, data.worlds)
 })
+
+test('clustered stars: same seed same map, about the book density, nested by density and size, and lumpier than even', () => {
+  const cfg = (density: C.Density, size: C.Size = '2x2') => C.newConfig('lumpy', density, size, 'clustered')
+  assert.deepEqual(C.Sector.generate(cfg('standard')).worlds.map(w => w.uwp), C.Sector.generate(cfg('standard')).worlds.map(w => w.uwp))
+  const ids = (c: C.SectorConfig) => new Set(C.Sector.generate(c).worlds.map(w => w.id))
+  const thin = ids(cfg('sparse')), mid = ids(cfg('standard')), big = ids(cfg('standard', '4x4'))
+  for (const id of thin) assert.ok(mid.has(id), `${id} is in the sparse map but not the standard one`)
+  for (const id of mid) assert.ok(big.has(id), `${id} is in the 2x2 map but not the 4x4 one`)
+  // Over many seeds: the same share of hexes as the book, but more spread from subsector to subsector.
+  const share = (layout: C.Layout) => {
+    const counts: number[] = []
+    for (let i = 0; i < 30; i++) {
+      const s = C.Sector.generate(C.newConfig(`seed ${i}`, 'standard', '4x4', layout))
+      for (let k = 0; k < 16; k++) counts.push(s.worlds.filter(w => C.subsectorIndex(w, s.shape) === k).length)
+    }
+    const mean = counts.reduce((a, b) => a + b, 0) / counts.length
+    return { mean, sd: Math.sqrt(counts.reduce((a, b) => a + (b - mean) ** 2, 0) / counts.length) }
+  }
+  const even = share('even'), lumpy = share('clustered')
+  assert.ok(Math.abs(lumpy.mean - even.mean) < 4, `${lumpy.mean} worlds a subsector against ${even.mean}`)
+  assert.ok(lumpy.sd > even.sd * 2, `spread ${lumpy.sd} against ${even.sd}`)
+  assert.equal(C.Sector.generate(C.newConfig('lumpy')).config.layout, undefined)
+})

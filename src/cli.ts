@@ -1,13 +1,13 @@
 // Add --year 150 [--powers 1-6] [--run 1] for a simulated history, printed as a campaign start.
-// node src/cli.ts [--seed NAME] [--size 1x1|2x1|2x2|3x2|3x3|4x4] [--density rift|sparse|standard|dense] [--zones rolled|all|none] [--json]
+// node src/cli.ts [--seed NAME] [--size 1x1|2x1|2x2|3x2|3x3|4x4] [--density rift|sparse|standard|dense] [--layout even|clustered] [--zones rolled|all|none] [--json]
 import { parseArgs } from 'node:util'
-import { DENSITY_DM, SIZES, Sector, exportSector, newConfig, sectorText, type Density, type Rules, type Size } from './core.ts'
+import { DENSITY_DM, LAYOUTS, SIZES, Sector, exportSector, newConfig, sectorText, type Density, type Layout, type Rules, type Size } from './core.ts'
 import { Board, YEARS, begin, sectorAt, step } from './history.ts'
 import { campaignText } from './campaign.ts'
 
 const { values: v } = parseArgs({
   options: {
-    seed: { type: 'string', default: 'first light' }, size: { type: 'string', default: '2x2' }, density: { type: 'string', default: 'standard' },
+    seed: { type: 'string', default: 'first light' }, size: { type: 'string', default: '2x2' }, density: { type: 'string', default: 'standard' }, layout: { type: 'string', default: 'even' },
     zones: { type: 'string', default: 'rolled' }, json: { type: 'boolean', default: false },
     year: { type: 'string' }, powers: { type: 'string', default: '3' }, run: { type: 'string', default: '1' },
   },
@@ -15,9 +15,10 @@ const { values: v } = parseArgs({
 const fail = (msg: string): never => { console.error(msg); process.exit(1) }
 if (!(v.density in DENSITY_DM)) fail(`Unknown density "${v.density}". Use rift, sparse, standard or dense.`)
 if (!SIZES.includes(v.size as Size)) fail(`Unknown size "${v.size}". Use ${SIZES.join(', ')}.`)
+if (!LAYOUTS.includes(v.layout as Layout)) fail(`Unknown layout "${v.layout}". Use even or clustered.`)
 if (!['rolled', 'all', 'none'].includes(v.zones)) fail(`Unknown zones "${v.zones}". Use rolled, all or none.`)
 
-const g = Sector.generate({ ...newConfig(v.seed, v.density as Density, v.size as Size), rules: { zones: v.zones as Rules['zones'] } })
+const g = Sector.generate({ ...newConfig(v.seed, v.density as Density, v.size as Size, v.layout as Layout), rules: { zones: v.zones as Rules['zones'] } })
 if (v.year !== undefined) {
   const year = Number(v.year), run = Number(v.run)
   if (!Number.isInteger(year) || year < 0) fail('Give the year as a whole number, such as 150.')

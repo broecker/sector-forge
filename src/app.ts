@@ -699,6 +699,7 @@ function setupFields() {
   const c = state.config
   $<HTMLInputElement>('seed').value = c.seed
   $<HTMLSelectElement>('density').value = c.density
+  $<HTMLSelectElement>('layout').value = c.layout ?? 'even'
   $<HTMLSelectElement>('zones').value = c.rules.zones
   $<HTMLSelectElement>('mode').value = state.mode
   $<HTMLSelectElement>('size').value = c.size
@@ -767,12 +768,12 @@ function markdown(text: string): string {
 }
 
 let trial: { key: string; labs: Lab[]; n: number; results: Result[] | null } | null = null
-const trialKey = () => JSON.stringify([tweaks(), state.history.powers, state.config.density, state.config.size])
+const trialKey = () => JSON.stringify([tweaks(), state.history.powers, state.config.density, state.config.size, state.config.layout ?? 'even'])
 
 /** Play the same maps by the standard rules and by the changed ones, one history at a time so that the page stays alive. */
 function runTrial(n: number) {
   const sets = changed().length ? [{}, tweaks()] : [{}]
-  const mine = trial = { key: trialKey(), labs: sets.map(t => new Lab({ density: state.config.density, size: state.config.size, powers: state.history.powers }, { ...t })), n, results: null as Result[] | null }
+  const mine = trial = { key: trialKey(), labs: sets.map(t => new Lab({ density: state.config.density, size: state.config.size, powers: state.history.powers, layout: state.config.layout }, { ...t })), n, results: null as Result[] | null }
   const next = () => {
     if (trial !== mine) return
     const lab = mine.labs.find(l => l.done < n)
@@ -800,7 +801,7 @@ function trialView() {
     ['Borderland worlds in year 150', r => one(r.borderlands[2])], ['Pirate bands in year 150', r => one(r.bands[2])], ['Raids', r => one(r.raids)], ['Migrations', r => one(r.migrations)], ['Population codes lost to war', r => one(r.warLosses)], ['Worlds grown past their start in 150', r => one(r.drawn)], ['Worlds scarred in 150', r => one(r.scarred)], ['Powers fallen', r => one(r.fallen)], ['Secessions', r => one(r.secessions)], ['Worlds breaking away', r => one(r.breakaways)], ['Best tech level in year 100', r => one(r.tech)],
   ]
   const table = (head: string, list: [string, (r: Result) => string][]) => `<table><thead><tr><th>${head}</th><th>Standard</th>${trial!.results!.length > 1 ? '<th>Yours</th>' : ''}</tr></thead><tbody>${list.map(([name, f]) => `<tr><td>${name}</td>${trial!.results!.map(r => `<td>${f(r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
-  el.innerHTML = `<p>${trial.n} maps of ${sizeName(state.config.size)}, 200 years each, ${plural(state.history.powers, 'power')}, ${state.config.density} density.</p>${table('Typical history', rows)}
+  el.innerHTML = `<p>${trial.n} maps of ${sizeName(state.config.size)}, 200 years each, ${plural(state.history.powers, 'power')}, ${state.config.density} density${state.config.layout === 'clustered' ? ', clustered stars' : ''}.</p>${table('Typical history', rows)}
     ${table('Worlds in year 150, 1.00 is a fair share', Object.entries(FORMS).map(([g, f]) => [f.noun, r => r.forms[Number(g)].seats ? r.forms[Number(g)].fortune.toFixed(2) : '–']))}
     <p class="soft" style="margin-top:8px">Small differences are luck. With ${trial.n} maps, a government’s figure can be off by about ${(0.55 / Math.sqrt(trial.n * state.history.powers / 11)).toFixed(1)}.</p>
     <button id="try" style="margin-top:12px">Run it again with ${trial.n >= 200 ? 400 : trial.n * 2} maps</button>`
@@ -942,7 +943,7 @@ function openOn() {
 
 function newSector(seed: string) {
   change(s => {
-    s.config = { ...C.newConfig(seed, s.config.density, s.config.size), rules: s.config.rules }
+    s.config = { ...C.newConfig(seed, s.config.density, s.config.size, s.config.layout), rules: s.config.rules }
     s.selected = s.origin = null
     s.history = { ...s.history, turn: 0 }
   }, 'New map')
@@ -1135,6 +1136,7 @@ function listen() {
     }
     else if (t.id === 'avoid') { state.avoidRed = t.checked; refresh() }
     else if (t.id === 'needfuel') { state.needFuel = t.checked; refresh() }
+    else if (t.id === 'layout') change(s => { const { layout: _, ...rest } = s.config; s.config = t.value === 'clustered' ? { ...rest, layout: 'clustered' } : rest; s.history.turn = 0 }, t.value === 'clustered' ? 'The stars now gather in clusters' : 'The stars are now spread evenly, as in the book')
     else if (t.id === 'density') change(s => { s.config = { ...s.config, density: t.value as C.Density }; s.history.turn = 0 }, `Density is now ${t.value}`)
     else if (t.id === 'zones') change(s => { s.config = { ...s.config, rules: { zones: t.value as C.Rules['zones'] } } }, 'Travel zones changed')
     else if (t.id === 'seed') { if (t.value.trim() && t.value.trim() !== state.config.seed) newSector(t.value.trim()) }
@@ -1169,8 +1171,8 @@ function start(saved: Partial<State>) {
   if (old.config?.seed) {
     // Saves from before version 0.3 could hold several sectors, and other tabs.
     // Saves from before version 0.7 have no size: they were all 2 x 2.
-    const { seed, density, rules, densities, size } = old.config as C.SectorConfig & { densities?: Record<string, C.Density> }
-    state = { ...state, ...old, config: { seed, size: C.SIZES.includes(size) ? size : '2x2', density: densities?.['0,0'] ?? density, rules } }
+    const { seed, density, rules, densities, size, layout } = old.config as C.SectorConfig & { densities?: Record<string, C.Density> }
+    state = { ...state, ...old, config: { seed, size: C.SIZES.includes(size) ? size : '2x2', density: densities?.['0,0'] ?? density, rules, ...(layout === 'clustered' ? { layout } : {}) } }
     state.history.powers = Math.max(1, Math.min(C.maxPowers(state.config.size), Math.round(Number(state.history.powers)) || 3))
     if (!TABS.includes(state.tab)) state.tab = 'log'
     // Saves from before version 0.18 had a People switch instead of a choice of layers.

@@ -232,9 +232,52 @@ export interface Route {
 }
 
 /** Everything needed to rebuild a sector. */
-export interface SectorConfig { seed: string; size: Size; density: Density; rules: Rules }
+/** Where the stars fall: 'even' rolls each hex alone, as the book does; 'clustered' lets fractal noise gather them into clusters, chains and empty voids. */
+export type Layout = 'even' | 'clustered'
+export const LAYOUTS: Layout[] = ['even', 'clustered']
+export interface SectorConfig { seed: string; size: Size; density: Density; rules: Rules; layout?: Layout }
 
-export const newConfig = (seed: string, density: Density = 'standard', size: Size = '2x2'): SectorConfig => ({ seed, size, density, rules: { zones: 'rolled' } })
+export const newConfig = (seed: string, density: Density = 'standard', size: Size = '2x2', layout: Layout = 'even'): SectorConfig => ({ seed, size, density, rules: { zones: 'rolled' }, ...(layout === 'even' ? {} : { layout }) })
+
+/** Smooth value noise summed over octaves (fractal Brownian motion), about -1 to 1. Seeded, and fixed to the hex, so every map size has the same noise in the same place. */
+export function fbm(seed: string, octaves = 4): (x: number, y: number) => number {
+  const lattice = new Map<string, number>()
+  const at = (o: number, ix: number, iy: number) => {
+    const key = `${o}|${ix},${iy}`
+    let v = lattice.get(key)
+    if (v === undefined) lattice.set(key, v = new Dice(`${seed}|noise|${key}`).next() * 2 - 1)
+    return v
+  }
+  const smooth = (t: number) => t * t * (3 - 2 * t)
+  const value = (o: number, x: number, y: number) => {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = smooth(x - ix), fy = smooth(y - iy)
+    const top = at(o, ix, iy) + (at(o, ix + 1, iy) - at(o, ix, iy)) * fx, bottom = at(o, ix, iy + 1) + (at(o, ix + 1, iy + 1) - at(o, ix, iy + 1)) * fx
+    return top + (bottom - top) * fy
+  }
+  return (x, y) => {
+    let sum = 0, amp = 1, norm = 0, f = 1
+    for (let o = 0; o < octaves; o++) { sum += amp * value(o, x * f + o * 17.3, y * f - o * 9.1); norm += amp; amp *= 0.5; f *= 2 }
+    return sum / norm
+  }
+}
+/** Clustered stars: the noise is about this many hexes from one cluster to the next. */
+export const CLUSTER_SIZE = 7
+/** How hard the noise pulls: 0 is even, higher empties the voids and fills the clusters. */
+const CLUSTER_PULL = 2, NOISE_SPREAD = 0.42, CLUSTER_TOP = 0.95
+const spread = (base: number, k: number, r: number) => Math.min(CLUSTER_TOP, base * k * r ** CLUSTER_PULL)
+/** For each density, the factor that keeps the average chance at the book's once the busiest hexes are capped. */
+const CLUSTER_K = Object.fromEntries((Object.keys(DENSITY_DM) as Density[]).map(d => {
+  const base = (3 + DENSITY_DM[d]) / 6, mean = (k: number) => { let t = 0; for (let i = 0; i < 200; i++) t += spread(base, k, (i + 0.5) / 200); return t / 200 }
+  let lo = 0, hi = 50
+  for (let i = 0; i < 40; i++) { const k = (lo + hi) / 2; mean(k) < base ? lo = k : hi = k }
+  return [d, lo]
+})) as Record<Density, number>
+/** Chance of a world in a hex: the book's 4+ on 1D6 with the density DM, spread by the noise when the stars are clustered. The average stays at the book's. */
+export function starChance(density: Density, noise?: number): number {
+  const base = (3 + DENSITY_DM[density]) / 6
+  if (noise === undefined) return base
+  return spread(base, CLUSTER_K[density], clamp(0.5 + noise / (2 * NOISE_SPREAD), 0, 1))
+}
 
 const COMMS_RANGE = 4, TRADE_RANGE = 4, TRADE_JUMP = 2
 
@@ -277,11 +320,14 @@ export class Sector {
     const order = [0, 1, 4, 5, ...Array.from({ length: 16 }, (_, i) => i).filter(i => ![0, 1, 4, 5].includes(i))], all: string[] = []
     for (const i of order) all[i] = unique(names)
     const subsectors = Array.from({ length: m.cols * m.rows }, (_, i) => all[(i % m.cols) + 4 * Math.floor(i / m.cols)])
+    const noise = config.layout === 'clustered' ? fbm(seed) : undefined
     for (let q = 0; q < m.w; q++)
       for (let r = 0; r < m.h; r++) {
         // One die per hex, 4+ for a world. The die ignores density, so a thinner sector keeps a subset of the same worlds.
-        const h = { q, r }, worldName = unique(new Dice(`${seed}|name|${hexId(h)}`))
-        if (new Dice(`${seed}|star|${hexId(h)}`).d6() + DENSITY_DM[density] >= 4) worlds.push(makeWorld(seed, h, worldName, rules))
+        // Clustered, the same die is read as a fraction and the noise sets the odds.
+        const h = { q, r }, worldName = unique(new Dice(`${seed}|name|${hexId(h)}`)), die = new Dice(`${seed}|star|${hexId(h)}`)
+        const there = noise ? die.next() < starChance(density, noise(q * 1.5 / CLUSTER_SIZE, Math.sqrt(3) * (r + (q & 1) / 2) / CLUSTER_SIZE)) : die.d6() + DENSITY_DM[density] >= 4
+        if (there) worlds.push(makeWorld(seed, h, worldName, rules))
       }
     return new Sector(config, name, subsectors, worlds, () => true, () => true)
   }
