@@ -1,8 +1,8 @@
 // Turns any moment of a simulated history into a campaign opening: who holds what, what is about to happen, where to start.
 import * as C from './core.ts'
-import { EDGES, INDEPENDENT, YEARS, bandsOf, draw, jumpOf, living, relation, relationKey, tradePartners, type Board, type HState } from './history.ts'
+import { EDGES, INDEPENDENT, YEARS, bandsOf, draw, jumpOf, living, relation, relationKey, tradePartners, type Board, type EndState, type HState } from './history.ts'
 import type { Sector, World, WorldId } from './core.ts'
-import { ENDINGS, FORMS } from './rules.ts'
+import { ENDINGS, FORMS, type Ending } from './rules.ts'
 
 export interface Note { title: string; text: string; world?: WorldId }
 export interface Brief {
@@ -35,16 +35,16 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
 
   const situation: Note[] = []
   // The end game comes first: nothing else matters as much.
-  const e = s.end
-  if (e) {
+  for (const [kind, e] of Object.entries(s.ends ?? {}) as [Ending, EndState][]) {
     const x = e.power !== undefined && e.power >= 0 ? s.powers[e.power] : undefined, dark = Object.values(s.worlds).filter(h => h.dark !== undefined).length
-    const text = e.kind === 'interloper' ? (x?.ended === null ? `The ${x.name} has been at war with everyone it can reach since ${e.year}. It razes the colonies it takes.` : `The ${x?.name ?? 'interloper'} withdrew in ${e.over ?? x?.ended}. Its borderlands are still there.`)
-      : e.kind === 'darkness' ? `${some(dark, 'star')} ${dark === 1 ? 'has' : 'have'} gone out since ${e.year}. Nobody knows which is next.`
-      : e.kind === 'filter' ? `Since ${e.year} every power knows what waits at tech level 15. ${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length || 'No'} power${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length === 1 ? ' has' : 's have'} gone through it so far.`
-      : e.kind === 'night' ? ((e.over ?? 0) > s.year ? `Jump drives have been failing since ${e.year}. The comm lines are dark, and every world is on its own.` : `The Long Night lasted from ${e.year} to ${e.over}. Not everything came back.`)
-      : e.kind === 'ascension' ? (x?.ended === null ? `The ${x.name} is leaving, world by world.` : `The ${x?.name ?? 'old power'} left in ${e.over}. Its empty worlds are there for the taking.`)
+    const novas = s.events.filter(v => v.title.endsWith('goes supernova')).length
+    const text = kind === 'interloper' ? (x?.ended === null ? `The ${x.name} has been at war with everyone it can reach since ${e.year}. It razes the colonies it takes.` : `The ${x?.name ?? 'interloper'} withdrew in ${e.over ?? x?.ended}. Its borderlands are still there.`)
+      : kind === 'darkness' ? `${some(dark, 'star')} ${dark === 1 ? 'has' : 'have'} gone out since ${e.year}${novas ? `, ${novas === 1 ? 'one' : novas} of them as ${novas === 1 ? 'a supernova' : 'supernovas'}` : ''}. Nobody knows which is next.`
+      : kind === 'filter' ? `Since ${e.year} every power knows what waits at tech level 15. ${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length || 'No'} power${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length === 1 ? ' has' : 's have'} gone through it so far.`
+      : kind === 'night' ? ((e.over ?? 0) > s.year ? `Jump drives have been failing since ${e.year}. The comm lines are dark, and every world is on its own.` : `The Long Night lasted from ${e.year} to ${e.over}. Not everything came back.`)
+      : kind === 'ascension' ? (x?.ended === null ? `The ${x.name} is leaving, world by world.` : `The ${x?.name ?? 'old power'} left in ${e.over}. Its empty worlds are there for the taking.`)
       : x?.ended === null ? `The ${x.name} woke in the precursor ruins in ${e.year} and took back the worlds around them.` : `The precursors who woke in ${e.year} are gone again.`
-    situation.push({ title: ENDINGS[e.kind].name, text, world: x?.capital })
+    situation.push({ title: ENDINGS[kind].name, text, world: x?.capital })
   }
   for (const w of wars) {
     const last = s.events.findLast(e => e.battle && [w.a, w.b].includes(e.battle.attacker) && [w.a, w.b].includes(e.battle.defender))
@@ -192,7 +192,7 @@ export function moments(last: HState, most = 8): Moment[] {
       continue
     }
     const [tag, score] =
-      e.kind === 'disaster' && t.endsWith('passes the filter') ? ['end', 8]
+      e.kind === 'disaster' && (t.endsWith('passes the filter') || t.endsWith('goes supernova')) ? ['end', 8]
       : e.kind === 'secession' ? ['upheaval', 5]
       : e.kind === 'fall' ? ['upheaval', 4]
       : e.kind === 'revolt' && t.startsWith('Succession crisis') ? ['politics', 4]

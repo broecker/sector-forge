@@ -459,20 +459,24 @@ const ending = (kind: R.Ending, seed = 'first light', turns = 70) => {
   const b = new H.Board(C.Sector.generate(C.newConfig(seed)), { powers: 3, run: 1, endgame: [kind] })
   const frames = [H.begin(b)]
   for (let i = 0; i < turns; i++) frames.push(H.step(b, frames[frames.length - 1]))
-  const last = frames[frames.length - 1], at = frames.findIndex(f => f.end)
+  const last = frames[frames.length - 1], at = frames.findIndex(f => f.ends?.[kind])
   return { b, frames, last, at }
 }
 
-test('end game: nothing without it, and it begins only once half the worlds are settled', () => {
+test('end game: nothing without it, and each ending begins on its own trigger', () => {
   const plain = new H.Board(C.Sector.generate(C.newConfig('first light')), { powers: 3, run: 1 })
   let s = H.begin(plain)
   for (let i = 0; i < 70; i++) s = H.step(plain, s)
-  assert.equal(s.end, undefined)
+  assert.equal(s.ends, undefined)
   for (const kind of Object.keys(R.ENDINGS) as R.Ending[]) {
     const { b, frames, at } = ending(kind)
     assert.ok(at > 0, `${kind} never began`)
-    const before = frames[at - 1]
-    assert.ok(Object.values(before.worlds).filter(h => h.pop).length >= b.base.size / 2, `${kind} began early`)
+    const before = frames[at - 1], charted = (s: H.HState) => [...b.base.keys()].filter(id => s.worlds[id]?.known.length).length / b.base.size
+    if (kind === 'darkness') {
+      // No roll: the first turn three quarters of the systems are charted.
+      assert.ok(charted(before) <= R.DARK_AT, `darkness began at ${charted(before)} charted`)
+      assert.ok(charted(frames[at]) >= R.DARK_AT - 1 / b.base.size)
+    } else assert.ok(Object.values(before.worlds).filter(h => h.pop).length >= b.base.size / 2, `${kind} began early`)
     assert.ok(frames[at].events.some(e => e.end && e.turn === at), `${kind} has no opening event`)
   }
 })
@@ -485,6 +489,31 @@ test('end game: the interloper fights everyone it reaches, razes colonies, never
   assert.ok(Object.values(last.worlds).some(h => h.razed !== undefined))
   assert.ok(!last.events.some(e => (e.kind === 'treaty' || e.kind === 'alliance') && e.powers.includes(x.id)), 'it made peace or an ally')
   assert.ok(x.ended !== null && x.final, 'it never left')
+})
+
+test('end game: several endings can be under way at once', () => {
+  const b = new H.Board(C.Sector.generate(C.newConfig('first light')), { powers: 3, run: 1, endgame: Object.keys(R.ENDINGS) as R.Ending[] })
+  let s = H.begin(b)
+  for (let i = 0; i < 80; i++) s = H.step(b, s)
+  assert.ok(Object.keys(s.ends ?? {}).length >= 3, JSON.stringify(Object.keys(s.ends ?? {})))
+})
+
+test('end game: a supernova kills its neighbours but leaves their stars lit', () => {
+  let novas = 0
+  for (const seed of ['first light', 'tharnus zecusus', 'nova']) {
+    const { b, last } = ending('darkness', seed, 150)
+    for (const e of last.events.filter(v => v.title.endsWith('goes supernova'))) {
+      novas++
+      const [centre, ...near] = e.worlds
+      assert.ok(last.worlds[centre].dark !== undefined)
+      for (const id of near) {
+        assert.equal(last.worlds[id].dark === undefined || last.worlds[id].dark! > e.year, true, `${id} went dark with the supernova`)
+        assert.ok(C.distance(b.base.get(id)!, b.base.get(centre)!) <= 1)
+        assert.equal(last.worlds[id].burnt === e.year || last.worlds[id].burnt === undefined || last.worlds[id].burnt! > e.year || last.worlds[id].dark !== undefined || last.worlds[id].pop > 0, true)
+      }
+    }
+  }
+  assert.ok(novas >= 1, 'no supernova in three long histories')
 })
 
 test('end game: dead stars stay dead and closed', () => {
@@ -502,9 +531,9 @@ test('end game: dead stars stay dead and closed', () => {
 
 test('end game: the Long Night darkens every comm line, stops research and settlement, then lifts', () => {
   const { b, frames, at, last } = ending('night', 'first light', 100)
-  const e = last.end!
+  const e = last.ends!.night!
   assert.ok(e.over! > e.year)
-  for (const s of frames.filter(f => f.end && f.year > f.end.year && f.year < e.over!)) {
+  for (const s of frames.filter(f => f.ends?.night && f.year > e.year && f.year < e.over!)) {
     assert.equal(H.sectorAt(b, s).comms.length, 0)
     assert.ok(!s.events.some(v => v.turn === s.turn && (v.kind === 'colony' && v.title.endsWith('settled'))), `settled in ${s.year}`)
   }
@@ -515,7 +544,7 @@ test('end game: the Long Night darkens every comm line, stops research and settl
 
 test('end game: Ascension empties the most advanced power in three turns', () => {
   const { frames, at, last } = ending('ascension')
-  const p = last.powers[last.end!.power!]
+  const p = last.powers[last.ends!.ascension!.power!]
   assert.ok(p.ended !== null && p.final)
   assert.ok(p.ended! - frames[at].year <= 2 * H.YEARS)
   assert.ok(Object.values(last.worlds).filter(h => h.emptied !== undefined).length >= 3)

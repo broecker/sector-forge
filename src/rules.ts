@@ -200,13 +200,48 @@ export function lookup(key: TableKey, total: number): Row {
 
 export type Ending = 'interloper' | 'darkness' | 'filter' | 'night' | 'ascension' | 'precursors'
 /** Once half the worlds are settled, 2D6 each turn: on 10+ one of the endings chosen at setup begins, picked at random. */
+/** The usual trigger: once half the worlds are settled, 2D6 each turn, 10+. */
 export const END_AT = { share: 0.5, roll: 10 }
-/** Each ending's name, a short pitch for the setup screen, and its full rule. */
-export const ENDINGS: Record<Ending, { name: string; short: string; text: string }> = {
-  interloper: { name: 'The interloper', short: 'A far stronger power arrives from beyond the map and razes every colony it reaches. Old rivals must band together, or pick off whoever it weakens.', text: 'A power far stronger than any on the map comes in over an edge: two tech levels above the best power (15 at most), twice the biggest fleet (12 squadrons at least), 3 more squadrons and one more attack every turn. It is at war with every power it can reach, never talks or makes peace, settles nothing, and razes the colonies it takes: only core worlds are kept. Powers that fight it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours that are spared turn on those that are not (+2 on Relations rolls). After 150 years, or once its fleet is gone, it withdraws over its edge and leaves borderlands behind.' },
-  darkness: { name: 'The stars go out', short: 'Stars start to die at random, one or two at a time. Nothing lives there again, and nobody knows which is next.', text: 'One star goes out at once, chosen at random, and then each turn 1D6: 1–3 none, 4–5 one more, 6 two more. Everyone there dies, the world can never be settled again, and it is closed to traffic. A power that loses its capital moves, or fades away with fewer than 3 worlds.' },
-  filter: { name: 'The great filter', short: 'Science races ahead toward tech level 15, and any power that gets there may destroy itself and everything nearby.', text: 'Physicists everywhere publish the same warning. Research gets +1 for every power from now on. A power at tech level 15 rolls 2D6 each turn: on 10+ it destroys itself. Every world within 2 to 4 parsecs of its capital (2 + 1D6÷3) dies with it, whoever owns it, and stays closed for 100 years. Its other worlds become borderlands.' },
-  night: { name: 'The Long Night', short: 'Jump drives fail and the comm lines go dark for 50 to 250 years. Every world is on its own until the dawn.', text: 'Jump drives start to fail across the map, for 10 + 4 × (2D6 − 2) turns: 50 to 250 years, 150 on average. Every comm line goes dark, so every world is out of touch. Nobody researches or settles. Income is halved. Each power loses a tech level on 1–2 on 1D6 each turn, down to 9. Then dawn: comm lines return, and so does everything else.' },
-  ascension: { name: 'Ascension', short: 'The most advanced power leaves the galaxy behind. Its worlds stand empty, with their cities intact, for anyone to claim.', text: 'The most advanced power transcends. Over three turns its people leave: half its worlds empty in the first turn, the rest in the second, the capital in the third. It does nothing else meanwhile. Its fleet goes with them and its wars end. The empty worlds keep their limits and are open to anyone.' },
-  precursors: { name: 'Precursors wake', short: 'Ancient ruins are scattered across the map, dormant. Then they all switch on at once, and their builders want their worlds back.', text: 'With this ending in play the map holds at least one precursor ruin for each subsector. All of them switch on at once: a precursor power at tech level 15 rises at the ruins, takes every world within 1 parsec of them except capitals, and goes to war with everyone it took worlds from. It starts with 6 squadrons and one more for each ruin, gets 1 more a turn for 10 turns (20 at most), has one more attack each turn, and is −2 on Peace rolls.' },
+/** The stars go out once this share of all systems has been charted. */
+export const DARK_AT = 0.75
+/** Each ending in three parts: what sets it off, what happens, and what, if anything, ends it. Plus a name and a short pitch for the setup screen. */
+export interface EndingRules { name: string; short: string; trigger: string; happens: string; goal: string }
+const USUAL = `Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+.`
+export const ENDINGS: Record<Ending, EndingRules> = {
+  interloper: {
+    name: 'The interloper', short: 'A far stronger power arrives from beyond the map and razes every colony it reaches. Old rivals must band together, or pick off whoever it weakens.',
+    trigger: USUAL,
+    happens: 'A power comes in over an edge: two tech levels above the best power (15 at most), twice the biggest fleet (12 squadrons at least), 3 more squadrons and one more attack every turn. It is at war with every power it can reach, never talks or makes peace, settles nothing, and razes the colonies it takes: only core worlds are kept. Powers that fight it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours that are spared turn on those that are not (+2 on Relations rolls).',
+    goal: 'Survive it. It withdraws over its edge after 150 years, or once its fleet is gone, and leaves borderlands behind.',
+  },
+  darkness: {
+    name: 'The stars go out', short: 'Stars start to die at random, now and then as a supernova that sterilises its neighbours. Nothing lives in a dead system again, and nobody knows which is next.',
+    trigger: `Once ${DARK_AT * 100}% of all the systems on the map have been charted. No roll.`,
+    happens: 'One star goes out at once, chosen at random. After that, roll 1D6 at each check: on 3+ another star dies, and the number rolled is how many turns until the next check, so about one star every 25 years. A dying star is a supernova on 6 on a second 1D6: every settled world within 1 parsec dies with it and stays closed for 100 years, but those stars stay lit. A dead star kills everyone in its system and closes it for good. A power that loses its capital moves, or fades away with fewer than 3 worlds.',
+    goal: 'None. It never stops.',
+  },
+  filter: {
+    name: 'The great filter', short: 'Science races ahead toward tech level 15, and any power that gets there may destroy itself and everything nearby.',
+    trigger: USUAL,
+    happens: 'Physicists everywhere publish the same warning. Research gets +1 for every power from now on. A power at tech level 15 rolls 2D6 each turn: on 10+ it destroys itself. Every world within 2 to 4 parsecs of its capital (2 + 1D6÷3) dies with it, whoever owns it, and stays closed for 100 years. Its other worlds become borderlands.',
+    goal: 'None. Every power that reaches tech level 15 runs the risk, for the rest of the history.',
+  },
+  night: {
+    name: 'The Long Night', short: 'Jump drives fail and the comm lines go dark for 50 to 250 years. Every world is on its own until the dawn.',
+    trigger: USUAL,
+    happens: 'Jump drives start to fail across the map. Every comm line goes dark, so every world is out of touch. Nobody researches or settles. Income is halved. Each power loses a tech level on 1–2 on 1D6 each turn, down to 9.',
+    goal: 'Outlast it. Dawn comes after 10 + 4 × (2D6 − 2) turns: 50 to 250 years, 150 on average. Comm lines, research and settlement return; lost tech levels do not.',
+  },
+  ascension: {
+    name: 'Ascension', short: 'The most advanced power leaves the galaxy behind. Its worlds stand empty, with their cities intact, for anyone to claim.',
+    trigger: USUAL,
+    happens: 'The most advanced power transcends. Over three turns its people leave: half its worlds empty in the first turn, the rest in the second, the capital in the third. It does nothing else meanwhile. Its fleet goes with them and its wars end. The empty worlds keep their limits.',
+    goal: 'Its empty worlds are a prize for whoever settles them first.',
+  },
+  precursors: {
+    name: 'Precursors wake', short: 'Ancient ruins are scattered across the map, dormant. Then they all switch on at once, and their builders want their worlds back.',
+    trigger: `${USUAL} With this ending in play the map holds at least one precursor ruin for each subsector.`,
+    happens: 'All the ruins switch on at once: a precursor power at tech level 15 rises at them, takes every world within 1 parsec of them except capitals, and goes to war with everyone it took worlds from. It starts with 6 squadrons and one more for each ruin, gets 1 more a turn for 10 turns (20 at most), has one more attack each turn, and is −2 on Peace rolls.',
+    goal: 'None set. Once awake, the precursors are a power like any other, if a hard one.',
+  },
 }

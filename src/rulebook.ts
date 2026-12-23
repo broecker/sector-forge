@@ -2,7 +2,7 @@
 // Sector Forge rules, copyright 2026 Markus Broecker. See LICENSES/CC-BY-SA-4.0.txt.
 //
 // The rulebook, written around the tables the engine plays. `npm run rules` saves it as RULES.md; the page shows the same text.
-import { END_AT, ENDINGS, FORMS, NUMBERS, ODDS, POSTURES, SITE_SCORE, TABLES, TRAIT_ACTION, signed, type Action, type NumberKey, type TableKey, type Trait } from './rules.ts'
+import { ENDINGS, FORMS, NUMBERS, ODDS, POSTURES, SITE_SCORE, TABLES, TRAIT_ACTION, signed, type Action, type NumberKey, type TableKey, type Trait } from './rules.ts'
 
 const n = (key: NumberKey) => NUMBERS[key].value
 const range = (from: number, next: number | undefined, first: boolean) => next === undefined ? `${from}+` : first ? `${next - 1} or less` : next - 1 === from ? `${from}` : `${from}-${next - 1}`
@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.22, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.23, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -248,9 +248,9 @@ A **strategic outpost** is a stepping stone, if the world has no liquid water or
 
 ## End game (optional)
 
-At setup, tick any of the endings below. Once ${END_AT.share * 100}% of the worlds on the map are settled, roll 2D6 at the end of each turn: on ${END_AT.roll}+ the end game begins, and the dice pick one of the ticked endings. Only one ending happens in a history. With none ticked, the history simply goes on.
+At setup, tick any of the endings below. Each has three parts: what sets it off, what happens, and what, if anything, ends it. Each ticked ending begins when its own trigger is met, so several can happen in one history, one after another or at once. An ending never happens twice. With none ticked, the history simply goes on.
 
-${Object.values(ENDINGS).map(x => `- **${x.name}:** ${x.text}`).join('\n')}
+${Object.values(ENDINGS).map(x => `### ${x.name}\n\n**Trigger:** ${x.trigger}\n\n**What happens:** ${x.happens}\n\n**Goal:** ${x.goal}`).join('\n\n')}
 
 ## Licence
 
