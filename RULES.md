@@ -472,7 +472,7 @@ At setup, tick any of the endings below. Each has three parts: what sets it off,
 
 ### The stars go out
 
-**Trigger:** Once 75% of all the systems on the map have been charted. No roll.
+**Trigger:** Once 75% of the worlds are settled, 1D6 at the end of each turn: it begins on a 6.
 
 **What happens:** One star goes out at once, chosen at random. After that, roll 1D6 at each check: on 3+ another star dies, and the number rolled is how many turns until the next check, so about one star every 25 years. A dying star is a supernova on 6 on a second 1D6: every settled world within 1 parsec dies with it and stays closed for 100 years, but those stars stay lit. A dead star kills everyone in its system and closes it for good. A power that loses its capital moves, or fades away with fewer than 3 worlds.
 

@@ -202,8 +202,8 @@ export type Ending = 'interloper' | 'darkness' | 'filter' | 'night' | 'ascension
 /** Once half the worlds are settled, 2D6 each turn: on 10+ one of the endings chosen at setup begins, picked at random. */
 /** The usual trigger: once half the worlds are settled, 2D6 each turn, 10+. */
 export const END_AT = { share: 0.5, roll: 10 }
-/** The stars go out once this share of all systems has been charted. */
-export const DARK_AT = 0.75
+/** The stars may start to go out once this share of the worlds is settled: then 1D6 each turn, and it begins on a 6. */
+export const DARK_AT = { share: 0.75, roll: 6 }
 /** Each ending in three parts: what sets it off, what happens, and what, if anything, ends it. Plus a name and a short pitch for the setup screen. */
 export interface EndingRules { name: string; short: string; trigger: string; happens: string; goal: string }
 const USUAL = `Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+.`
@@ -216,7 +216,7 @@ export const ENDINGS: Record<Ending, EndingRules> = {
   },
   darkness: {
     name: 'The stars go out', short: 'Stars start to die at random, now and then as a supernova that sterilises its neighbours. Nothing lives in a dead system again, and nobody knows which is next.',
-    trigger: `Once ${DARK_AT * 100}% of all the systems on the map have been charted. No roll.`,
+    trigger: `Once ${DARK_AT.share * 100}% of the worlds are settled, 1D6 at the end of each turn: it begins on a ${DARK_AT.roll}.`,
     happens: 'One star goes out at once, chosen at random. After that, roll 1D6 at each check: on 3+ another star dies, and the number rolled is how many turns until the next check, so about one star every 25 years. A dying star is a supernova on 6 on a second 1D6: every settled world within 1 parsec dies with it and stays closed for 100 years, but those stars stay lit. A dead star kills everyone in its system and closes it for good. A power that loses its capital moves, or fades away with fewer than 3 worlds.',
     goal: 'None. It never stops.',
   },

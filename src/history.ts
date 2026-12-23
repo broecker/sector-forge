@@ -1441,9 +1441,10 @@ class Turn {
   /** Has this ending's trigger been met? */
   private triggered(kind: Ending): boolean {
     const { s, b, d } = this
-    if (kind === 'darkness') return [...b.base.keys()].filter(id => s.worlds[id]?.known.length).length > R.DARK_AT * b.base.size
+    const settled = Object.values(s.worlds).filter(h => h.pop).length
+    if (kind === 'darkness') return settled >= R.DARK_AT.share * b.base.size && d.d6() >= R.DARK_AT.roll
     if (kind === 'precursors' && !this.ruins().length) return false
-    return Object.values(s.worlds).filter(h => h.pop).length >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
+    return settled >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
   }
 
   private carryOn(kind: Ending, e: EndState) {

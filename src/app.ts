@@ -398,10 +398,10 @@ const firstOf = (s: Hist.HState) => { let i = s.events.length; while (i && s.eve
 function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt?: number, c?: boolean) => void, onRoute: boolean, then?: Hist.HState) {
   const h = then?.worlds[w.id], power = then && h && h.pop && h.owner >= 0 ? then.powers[h.owner] : undefined
   if (then && h?.dark !== undefined) {
-    // A dead star: a black disc in a red ring.
+    // A dead star: a black disc in a red ring, black in dark mode too.
     ctx.beginPath()
     ctx.arc(x, y, Math.max(1.8, R * 0.14), 0, 7)
-    ctx.fillStyle = ink.ink
+    ctx.fillStyle = '#000'
     ctx.fill()
     ctx.strokeStyle = ink.red
     ctx.lineWidth = Math.max(0.8, R * 0.04)

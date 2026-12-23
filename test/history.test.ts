@@ -471,12 +471,9 @@ test('end game: nothing without it, and each ending begins on its own trigger', 
   for (const kind of Object.keys(R.ENDINGS) as R.Ending[]) {
     const { b, frames, at } = ending(kind)
     assert.ok(at > 0, `${kind} never began`)
-    const before = frames[at - 1], charted = (s: H.HState) => [...b.base.keys()].filter(id => s.worlds[id]?.known.length).length / b.base.size
-    if (kind === 'darkness') {
-      // No roll: the first turn three quarters of the systems are charted.
-      assert.ok(charted(before) <= R.DARK_AT, `darkness began at ${charted(before)} charted`)
-      assert.ok(charted(frames[at]) >= R.DARK_AT - 1 / b.base.size)
-    } else assert.ok(Object.values(before.worlds).filter(h => h.pop).length >= b.base.size / 2, `${kind} began early`)
+    // Settled share as the turn it began closed, give or take the worlds the ending itself emptied.
+    const settled = Object.values(frames[at].worlds).filter(h => h.pop || h.dark !== undefined || h.razed !== undefined || h.emptied !== undefined || h.burnt !== undefined).length / b.base.size
+    assert.ok(settled >= (kind === 'darkness' ? R.DARK_AT.share : R.END_AT.share), `${kind} began early, at ${Math.round(settled * 100)}% settled`)
     assert.ok(frames[at].events.some(e => e.end && e.turn === at), `${kind} has no opening event`)
   }
 })
