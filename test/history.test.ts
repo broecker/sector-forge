@@ -247,6 +247,33 @@ test('powers nobody plays settle good worlds first, and stepping stones get a re
   assert.ok(garden > 0 && stones > 3, `${garden} ${barren} ${stones}`)
 })
 
+test('growth marks fill in the numbers between population codes', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(H.multiplier), [1, 1, 2, 2, 3, 3, 4, 5, 6, 8])
+  let steps = 0, big = 0, full = 0
+  for (let i = 0; i < 4; i++) {
+    const b = board(`marks${i}`)
+    let s = H.begin(b), before = H.sectorAt(b, s)
+    for (let t = 0; t < 40; t++) {
+      const was = s
+      s = H.step(b, s)
+      const now = H.sectorAt(b, s), touched = new Set(s.events.slice(was.events.length).flatMap(e => e.worlds))
+      for (const w of now.worlds) {
+        const h = s.worlds[w.id], o = before.world(w.id)!
+        assert.ok((h?.marks ?? 0) >= 0 && (h?.marks ?? 0) <= 9)
+        if (!w.population || !o.population || touched.has(w.id) || h.owner !== was.worlds[w.id]?.owner) continue
+        const ratio = (w.popModifier * 10 ** w.population) / (o.popModifier * 10 ** o.population)
+        if (ratio > 1) { steps++; if (ratio > 5) big++ }
+      }
+      before = now
+    }
+    for (const [id, h] of Object.entries(s.worlds)) if (h.pop && h.owner >= 0 && !H.canGrow(b, id, h) && b.cap(id, h) === b.base.get(id)!.population) {
+      full++
+      assert.ok(Math.abs(H.worldAt(b, s, id).popModifier - Math.min(9, b.base.get(id)!.popModifier)) <= 1, id)
+    }
+  }
+  assert.ok(steps > 100 && big === 0 && full > 10, `${steps} ${big} ${full}`)
+})
+
 test('war and plague cost people, workers move to the draws, and scarred worlds rebuild', () => {
   let losses = 0, moves = 0, toDraw = 0, rebuilt = 0, scars = 0
   for (let i = 0; i < 8; i++) {

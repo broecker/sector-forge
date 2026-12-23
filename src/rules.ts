@@ -51,6 +51,14 @@ export const TABLES = {
       { from: 11, n: 4, text: 'Captured. Defender loses half (round up)' }, { from: 14, n: 5, text: 'Overrun. Defender loses all it committed, and 2 outposts within 2 parsecs fall as well' },
     ],
   },
+  growth: {
+    name: 'Growth', when: 'Once a turn for each world you hold that can still grow. Ten growth marks make one step.',
+    dms: ['+1 for standard air (atmosphere 5, 6 or 8) with water', '-1 for a poor world (atmosphere 2-5, water 0-3)', '-2 for vacuum, trace or hostile air (atmosphere 0, 1 or 10+)', '-2 for a core world'],
+    rows: [
+      { from: 2, n: 0, text: 'No growth' }, { from: 5, n: 1, text: '1 growth mark' }, { from: 7, n: 2, text: '2 marks' },
+      { from: 9, n: 3, text: '3 marks' }, { from: 11, n: 4, text: '4 marks' },
+    ],
+  },
   ruin: {
     name: 'War damage', when: 'After every battle, for the world fought over.',
     dms: ['+2 if it was captured', '+1 if it saw battle in the last 10 years', '-1 for a naval base'],
@@ -124,8 +132,6 @@ export const NUMBERS = {
   homeIncome: { value: 3, text: 'RU a turn from the homeland' },
   settleCost: { value: 2, text: 'RU to settle a world' },
   squadronCost: { value: 2, text: 'RU for a squadron' },
-  growOn: { value: 10, text: 'Growth: an outpost or colony grows on 2D6 + DM of' },
-  coreGrowOn: { value: 11, text: 'Growth: a core world grows on 2D6 + DM of' },
   marks: { value: 6, text: 'Research marks for a tech level' },
   actions: { value: 3, text: 'Free actions a turn' },
   extraCost: { value: 5, text: 'RU for the first extra action, and as much again for each one after' },

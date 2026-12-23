@@ -2,7 +2,7 @@
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.14, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.15, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -50,15 +50,29 @@ Worlds with unrest, pirates or a quarantine pay nothing. War stops trade and mai
 
 ### Growth
 
-Each world that can still grow rolls 2D6 plus its environment DM. An outpost or colony grows one step on 10+, a core world on 11+. An outpost fills up to 3; after that each step is 1 population code, ten times as many people. Worlds with unrest or a quarantine don't grow.
+Roll on the Growth table for each world you hold that can still grow. Worlds with unrest or a quarantine don't grow. Ten growth marks make one step: 1 population code, ten times as many people. Keep the marks left over.
 
-| Environment | DM |
+### Growth
+
+Once a turn for each world you hold that can still grow. Ten growth marks make one step.
+
+DMs: +1 for standard air (atmosphere 5, 6 or 8) with water; -1 for a poor world (atmosphere 2-5, water 0-3); -2 for vacuum, trace or hostile air (atmosphere 0, 1 or 10+); -2 for a core world.
+
+| 2D6 | Result |
 | --- | --- |
-| Vacuum, trace or hostile atmosphere (0, 1 or 10+) | −2 |
-| Poor: atmosphere 2-5 and water 0-3 | −1 |
-| Standard atmosphere (5, 6 or 8) with some water | +1 |
+| 4 or less | No growth |
+| 5-6 | 1 growth mark |
+| 7-8 | 2 marks |
+| 9-10 | 3 marks |
+| 11+ | 4 marks |
 
-An average colony grows about one turn in six, a garden one turn in four, a poor world one in twelve. A new colony on a pleasant world takes about 55 years to reach a million people, on an average one about 70, on a poor one closer to 90. Becoming a core world takes longer still, and a billion people far longer. People moving in can speed a colony up (see Population).
+The marks also tell you how many people live there, as the population multiplier of the Cepheus rules: people = multiplier x 10 to the power of the population code.
+
+| Marks | 0-1 | 2-3 | 4-5 | 6 | 7 | 8 | 9 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Multiplier | 1 | 2 | 3 | 4 | 5 | 6 | 8 |
+
+A world at its limit keeps gaining marks until its multiplier is the book's, and stops there. A new colony on a pleasant world takes about 70 years to reach a million people, on an average one about 85, on a poor one about a century. Becoming a core world takes another 15 to 30 years, and a billion people far longer. People moving in can speed a colony up (see Population). Free worlds roll for growth too, at -2.
 
 ### Population
 

@@ -53,6 +53,8 @@ export interface HWorld {
   depot?: boolean
   /** Why it was settled, as a phrase: "for its water", "as a fuel stop". */
   why?: string
+  /** Growth marks toward the next population code, 0 to 9. Each is a tenth of a code, so they also set the population multiplier. */
+  marks?: number
 }
 
 /** A pirate band. It lives in the borderlands and is no power: no income, no diplomacy, only strength. */
@@ -305,7 +307,7 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
   const zone = h ? zoneOf(b, s, id, h, u) : { zone: '' as Zone, why: [] }
   const { closed: _, ...book } = base // the book's Red Zones are closed; history decides for itself
   return {
-    ...book, ...u, uwp: C.formatUwp(u), popModifier: population ? clamp(base.popModifier, 1, 9) : 0,
+    ...book, ...u, uwp: C.formatUwp(u), popModifier: population ? multiplier(h?.marks ?? 0) : 0,
     naval: !!h?.naval, scout: !!h?.scout, pirate: !!h?.pirate, base: h ? C.baseCode(h.naval, h.scout, h.pirate) : '',
     trade: C.tradeCodes(u), zone: zone.zone, hazards: zone.why, ...(h && ((h.quarantine ?? 0) > s.year || h.border !== undefined) ? { closed: true } : {}), allegiance: p?.code ?? (h?.native ? 'Al' : 'Na'), ...(h?.native ? { natives: h.native } : {}),
   }
@@ -608,20 +610,26 @@ class Turn {
     return this.sites(p).length ? 'expand' : 'full'
   }
 
-  /**
-   * Every world that still has room rolls 2D6 plus its environment DM: an outpost or colony grows one step on growOn or more,
-   * a core world on coreGrowOn or more. Pleasant worlds fill up faster; big and hostile ones slowly.
-   */
+  /** Every world that can still grow rolls on the Growth table for marks. Pleasant worlds fill up faster; big and hostile ones slowly. */
   private grow(p: Power) {
-    const { s, b, d } = this, young = b.num('growOn'), core = b.num('coreGrowOn')
-    const grown = this.owned[p.id].filter(id => { const h = s.worlds[id]; return nextSize(h.pop, b.cap(id, h)) > h.pop && !h.unrest && (h.quarantine ?? 0) <= s.year })
-      .filter(id => d.d6(2) + environment(b.base.get(id)!) >= (s.worlds[id].pop < CAPITAL_POP ? young : core))
-    for (const id of grown) {
+    const { s } = this
+    for (const id of this.owned[p.id]) {
       const h = s.worlds[id]
-      h.pop = nextSize(h.pop, b.cap(id, h))
-      if (h.pop >= 7) this.say('growth', h.pop >= 9 ? 2 : 1, h.pop >= 9 ? `${this.name(id)} passes a billion people` : `${this.name(id)} comes of age`,
-        h.pop >= 9 ? 'What began as a colony now speaks for itself.' : 'It no longer needs supply ships, and has started to send its own.', [id], [p.id])
+      if (!canGrow(this.b, id, h) || h.unrest || (h.quarantine ?? 0) > s.year) continue
+      const was = h.pop
+      this.addMarks(id, this.roll('growth', environment(this.b.base.get(id)!), h.pop >= CAPITAL_POP ? -2 : 0).n)
+      if (h.pop >= 7 && was < h.pop) this.say('growth', h.pop >= 9 && was < 9 ? 2 : 1, h.pop >= 9 && was < 9 ? `${this.name(id)} passes a billion people` : `${this.name(id)} comes of age`,
+        h.pop >= 9 && was < 9 ? 'What began as a colony now speaks for itself.' : 'It no longer needs supply ships, and has started to send its own.', [id], [p.id])
     }
+  }
+
+  /** Growth marks: every ten make one step, as far as the limit allows. At the limit they stop at the book's multiplier. */
+  private addMarks(id: WorldId, n: number) {
+    const { b, s } = this, h = s.worlds[id]
+    let marks = (h.marks ?? 0) + n
+    while (marks >= 10 && nextSize(h.pop, b.cap(id, h)) > h.pop) { h.pop = nextSize(h.pop, b.cap(id, h)); marks -= 10 }
+    h.marks = h.pop >= b.cap(id, h) ? Math.min(marks, fill(b, id, h)) : Math.min(marks, 9)
+    if (!h.marks) delete h.marks
   }
 
   // ---------- actions ----------
@@ -1277,7 +1285,8 @@ class Turn {
         h.pirate = false
         this.say('disaster', 1, `Pirates driven from ${this.name(id)}`, `A ${s.powers[h.owner].short} squadron burns the base.`, [id], [h.owner])
       }
-      if (h.pop && h.owner < 0 && !h.native && h.border === undefined && nextSize(h.pop, b.cap(id, h)) > h.pop && d.d6(2) >= 11) h.pop = nextSize(h.pop, b.cap(id, h))
+      // Free worlds grow too, slower, with nobody investing in them.
+      if (h.pop && h.owner < 0 && !h.native && h.border === undefined && canGrow(b, id, h)) this.addMarks(id, R.lookup('growth', d.d6(2) + environment(b.base.get(id)!) - 2).n)
     }
     for (const p of s.powers) if (p.ended !== null && p.from && s.year - p.ended >= 40 && living(s).length < b.most && d.d6() === 6) this.comeBack(p)
     this.sort()
@@ -1345,6 +1354,16 @@ class Turn {
   }
 }
 
+/** The Cepheus population multiplier for so many growth marks: people = multiplier x 10^population. 0-1 marks x1, up to 9 marks x8. */
+export const multiplier = (marks: number) => Math.max(1, Math.round(10 ** (marks / 10)))
+/** Marks a world at its limit fills up to: the book's own multiplier when its limit is still the book's population, otherwise none. */
+export function fill(b: Board, id: WorldId, h?: HWorld): number {
+  const w = b.base.get(id)!
+  return h && b.cap(id, h) === w.population ? Math.min(9, Math.round(Math.log10(Math.max(1, w.popModifier)) * 10)) : 0
+}
+/** Can this world still grow: a step below its limit, or marks short of the book's multiplier at it? */
+export const canGrow = (b: Board, id: WorldId, h: HWorld) => nextSize(h.pop, b.cap(id, h)) > h.pop || (h.pop === b.cap(id, h) && (h.marks ?? 0) < fill(b, id, h))
+
 /** Growth DM for a world's environment: -2 for vacuum, trace or hostile air, -1 if poor (Po), +1 for standard air (5, 6 or 8) with water. */
 export function environment(w: World): number {
   if (w.atmosphere <= 1 || w.atmosphere >= 10) return -2
@@ -1394,6 +1413,6 @@ export function siteValue(b: Board, s: HState, p: Power, id: WorldId, reached: S
     + (why ? key('strategic') : barren ? key('barren') : 0) + Math.floor(b.cap(id, s.worlds[id]) / 3) * key('limit')
 }
 
-/** One step of growth: an outpost of a few people fills up to 3 (thousands), then each step is one population code, ten times as many people. */
-export const nextSize = (pop: number, cap: number) => Math.min(pop < 3 ? 3 : pop + 1, cap)
+/** One step of growth: one population code, ten times as many people. */
+export const nextSize = (pop: number, cap: number) => Math.min(pop + 1, cap)
 export const leading = (p: Power): Trait => (Object.keys(p.traits) as Trait[]).reduce((a, t) => p.traits[t] > p.traits[a] ? t : a)

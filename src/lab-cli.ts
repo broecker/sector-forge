@@ -1,4 +1,4 @@
-// node src/lab-cli.ts [--n 100] [--powers 3] [--size 2x2] [--density standard] [growOn=5 battle=1 ...]
+// node src/lab-cli.ts [--n 100] [--powers 3] [--size 2x2] [--density standard] [growth=1 battle=1 ...]
 // A table's name adds a DM to it. A number's name replaces it. See NUMBERS and TABLES in rules.ts.
 import { parseArgs } from 'node:util'
 import { DENSITY_DM, SIZES, maxPowers, type Density, type Size } from './core.ts'

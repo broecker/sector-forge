@@ -496,7 +496,7 @@ function worldPanel() {
     ${w.natives ? row('Natives', `The ${w.natives}${h && !h.known.length ? ', not yet found by anyone' : ''}`) : ''}
     ${w.population ? row('Government', T.GOVERNMENTS[w.government]) + row('Law level', `${w.law}. ${law ? 'Banned up to: ' + T.LAWS[law].toLowerCase().replace('wmd', 'WMD') : T.LAWS[0]}`) + row('Tech level', String(w.tech)) : ''}
     ${bases ? row('Bases', bases) : ''}
-    ${h?.pop ? row('In the game', `${h.pop >= 7 ? 'Core world' : h.pop >= 4 ? 'Colony' : 'Outpost'}${Hist.nextSize(h.pop, board!.cap(w.id, h)) > h.pop ? `, can grow to ${board!.cap(w.id, h)}` : ', fully grown'}. ${h.owner >= 0 ? `Pays ${Hist.worldIncome(board!, then!, w.id)} RU a turn${h.unrest ? ' because of unrest' : ''}` : ''}`) : then && board!.cap(w.id, h) ? row('In the game', `Can grow to ${board!.cap(w.id, h)}`) : ''}
+    ${h?.pop ? row('In the game', `${h.pop >= 7 ? 'Core world' : h.pop >= 4 ? 'Colony' : 'Outpost'}, population ${h.pop} with ${plural(h.marks ?? 0, 'growth mark')}${Hist.canGrow(board!, w.id, h) ? `, can grow to ${board!.cap(w.id, h)}` : ', fully grown'}. ${h.owner >= 0 ? `Pays ${Hist.worldIncome(board!, then!, w.id)} RU a turn${h.unrest ? ' because of unrest' : ''}` : ''}`) : then && board!.cap(w.id, h) ? row('In the game', `Can grow to ${board!.cap(w.id, h)}`) : ''}
     ${h?.depot ? row('Depot', `Settled as a stepping stone: its port is kept at Class ${h.pop >= 4 ? 'B' : 'C'} or better for through traffic`) : ''}
     ${h?.pop && h.owner >= 0 && flag ? row('Comms', flag.capital === w.id ? 'The capital: the news starts here' : Hist.inTouch(board!, then!, sector.comms, flag).has(w.id) ? 'In touch with the capital' : 'Out of touch: no comm line to the capital passes within 2 parsecs. It gives trouble first.') : ''}
     ${h?.pop && h.shift ? row('Limit', `${board!.cap(w.id, h)}, ${h.shift > 0 ? `up ${h.shift}: people moved here` : `down ${-h.shift}: war and emigration`}. It started at ${board!.start(w.id, h)}.`) : ''}
@@ -668,7 +668,7 @@ function refresh() {
 
 // ---------- rules and balance ----------
 
-const LIMITS: Record<NumberKey, [number, number]> = { startTech: [9, 15], startRU: [0, 30], homeIncome: [0, 12], settleCost: [0, 8], squadronCost: [0, 8], growOn: [2, 13], coreGrowOn: [2, 13], marks: [1, 12], actions: [1, 8], extraCost: [1, 20], attacks: [0, 6], warAt: [3, 9], attritionFrom: [1, 12], calmAfter: [1, 20], rebuildOn: [1, 7] }
+const LIMITS: Record<NumberKey, [number, number]> = { startTech: [9, 15], startRU: [0, 30], homeIncome: [0, 12], settleCost: [0, 8], squadronCost: [0, 8], marks: [1, 12], actions: [1, 8], extraCost: [1, 20], attacks: [0, 6], warAt: [3, 9], attritionFrom: [1, 12], calmAfter: [1, 20], rebuildOn: [1, 7] }
 const isNumber = (k: string): k is NumberKey => k in NUMBERS
 const tweaks = (): Tweaks => state.history.tweaks ?? {}
 const changed = () => Object.keys(tweaks()) as (NumberKey | TableKey)[]
