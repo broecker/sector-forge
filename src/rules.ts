@@ -233,10 +233,10 @@ export const ENDINGS: Record<Ending, EndingRules> = {
     goal: 'Outlast it. Dawn comes after 10 + 4 × (2D6 − 2) turns: 50 to 250 years, 150 on average. Comm lines, research and settlement return; lost tech levels do not.',
   },
   ascension: {
-    name: 'Ascension', short: 'The most advanced power leaves the galaxy behind. Its worlds stand empty, with their cities intact, for anyone to claim.',
-    trigger: USUAL,
-    happens: 'The most advanced power transcends. Over three turns its people leave: half its worlds empty in the first turn, the rest in the second, the capital in the third. It does nothing else meanwhile. Its fleet goes with them and its wars end. The empty worlds keep their limits.',
-    goal: 'Its empty worlds are a prize for whoever settles them first.',
+    name: 'Ascension', short: 'The first power to reach tech level 15 leaves the galaxy. Its people draw in toward the capital, world by world, and vanish, leaving empty cities and a monument behind.',
+    trigger: 'The first time a power reaches tech level 15. No roll.',
+    happens: 'That power stops fighting, talking and settling. Its wars end, its fleet is called home, and nobody makes war or treaties with it. Each turn its outermost worlds, those within 1 parsec of the farthest from the capital, empty: their people move to the nearest of its worlds closer to the capital, which gains 1 population (and 1 on its limit if full), and the rest are gone. The emptied worlds keep their limits, ports and cities: they count as ruins for whoever settles them (+1 on Research). When only the capital is left, it empties too, and a monument stands on it.',
+    goal: 'To ascend all its people from the map. When the capital is empty the power is gone for good.',
   },
   precursors: {
     name: 'Precursors wake', short: 'Ancient ruins are scattered across the map, dormant. Then they all switch on at once, and their builders want their worlds back.',

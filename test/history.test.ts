@@ -559,13 +559,25 @@ test('end game: the Long Night darkens every comm line, stops research and settl
   assert.ok(at > 0)
 })
 
-test('end game: Ascension empties the most advanced power in three turns', () => {
-  const { frames, at, last } = ending('ascension')
-  const p = last.powers[last.ends!.ascension!.power!]
-  assert.ok(p.ended !== null && p.final)
-  assert.ok(p.ended! - frames[at].year <= 2 * H.YEARS)
-  assert.ok(Object.values(last.worlds).filter(h => h.emptied !== undefined).length >= 3)
-  assert.equal(frames[at - 1].powers.filter(q => q.ended === null).sort((x, y) => y.tech - x.tech)[0].tech, frames[at - 1].powers[p.id].tech)
+test('end game: Ascension begins at tech level 15, withdraws toward the capital and leaves a monument', () => {
+  const { b, frames, at, last } = ending('ascension', 'first light', 120)
+  const e = last.ends!.ascension!, p = last.powers[e.power!]
+  assert.equal(frames[at].powers[p.id].tech, 15)
+  assert.ok(!frames[at - 1].powers.some(q => q.ended === null && q.tech >= 15 && !q.role), 'a power sat at TL 15 before it began')
+  assert.ok(p.ended !== null && p.final, 'it never finished')
+  // Worlds emptied from the outside in: each turn's emptied worlds are no closer to the capital than the next turn's.
+  const home = b.base.get(p.capital)!
+  let last_d = Infinity
+  for (let t = at; t < frames.length && frames[t].powers[p.id].ended === null; t++) {
+    const gone = Object.keys(frames[t].worlds).filter(id => frames[t].worlds[id].emptied !== undefined && frames[t].worlds[id].emptied! > frames[t].year - H.YEARS && id !== p.capital)
+    if (!gone.length) continue
+    const d = Math.min(...gone.map(id => C.distance(home, b.base.get(id)!)))
+    assert.ok(d <= last_d, `emptied at ${d} parsecs after ${last_d}`)
+    last_d = d
+  }
+  assert.equal(last.worlds[p.capital].monument?.name, p.name)
+  assert.ok(Object.values(last.worlds).filter(h => h.relic).length >= 3)
+  assert.equal(last.worlds[p.capital].pop === 0 || last.worlds[p.capital].owner !== p.id, true)
 })
 
 test('end game: precursor ruins are seeded, and wake as a tech level 15 power holding them', () => {

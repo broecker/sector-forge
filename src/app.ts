@@ -409,6 +409,14 @@ function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt
     if (R >= 24) { font(R * 0.26, 500); ctx.fillStyle = ink.soft; ctx.fillText(w.name, x, y + R * 0.42, R * 1.45) }
     return
   }
+  if (then && h?.monument && R >= 7) {
+    // An ascended power's monument: a small obelisk beside the world.
+    const k = Math.max(4, R * 0.16), mx = x + R * 0.34, my = y + R * 0.06
+    ctx.beginPath()
+    ctx.moveTo(mx, my - k * 1.4); ctx.lineTo(mx + k * 0.4, my + k * 0.6); ctx.lineTo(mx - k * 0.4, my + k * 0.6); ctx.closePath()
+    ctx.fillStyle = ink.ink
+    ctx.fill()
+  }
   if (then && !w.population) {
     // Nobody lives here: a faint ring, or just a speck if nobody has even looked.
     const charted = !!h?.known.length
@@ -543,6 +551,8 @@ function worldPanel() {
     ${w.population ? row('Government', T.GOVERNMENTS[w.government]) + row('Law level', `${w.law}. ${law ? 'Banned up to: ' + T.LAWS[law].toLowerCase().replace('wmd', 'WMD') : T.LAWS[0]}`) + row('Tech level', String(w.tech)) : ''}
     ${bases ? row('Bases', bases) : ''}
     ${h?.pop ? row('In the game', `${h.pop >= 7 ? 'Core world' : h.pop >= 4 ? 'Colony' : 'Outpost'}, population ${h.pop} with ${plural(h.marks ?? 0, 'growth mark')}${Hist.canGrow(board!, w.id, h) ? `, can grow to ${board!.cap(w.id, h)}` : ', fully grown'}. ${h.owner >= 0 ? `Pays ${Hist.worldIncome(board!, then!, w.id)} RU a turn${h.unrest ? ' because of unrest' : ''}` : ''}`) : then && board!.cap(w.id, h) ? row('In the game', `Can grow to ${board!.cap(w.id, h)}`) : ''}
+    ${h?.monument ? row('Monument', `Left by the ${h.monument.name} when they ascended in ${h.monument.year}`) : ''}
+    ${h?.relic ? row('Relics', `Cities and ports left behind by an Ascension. They count as ruins for whoever holds the world: +1 on Research`) : ''}
     ${h?.failing !== undefined && h.dark === undefined ? row('Star', `Failing since ${h.failing}. It goes out in ${h.failing + 2 * Hist.YEARS}${h.pop ? ', and the evacuation has begun' : ''}.`) : ''}
     ${h?.depot ? row('Depot', `Settled as a stepping stone: its port is kept at Class ${h.pop >= 4 ? 'B' : 'C'} or better for through traffic`) : ''}
     ${h?.pop && h.owner >= 0 && flag ? row('Comms', flag.capital === w.id ? 'The capital: the news starts here' : Hist.inTouch(board!, then!, sector.comms, flag).has(w.id) ? 'In touch with the capital' : 'Out of touch: no comm line to the capital passes within 2 parsecs. It gives trouble first.') : ''}

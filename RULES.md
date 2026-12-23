@@ -496,11 +496,11 @@ At setup, tick any of the endings below. Each has three parts: what sets it off,
 
 ### Ascension
 
-**Trigger:** Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+.
+**Trigger:** The first time a power reaches tech level 15. No roll.
 
-**What happens:** The most advanced power transcends. Over three turns its people leave: half its worlds empty in the first turn, the rest in the second, the capital in the third. It does nothing else meanwhile. Its fleet goes with them and its wars end. The empty worlds keep their limits.
+**What happens:** That power stops fighting, talking and settling. Its wars end, its fleet is called home, and nobody makes war or treaties with it. Each turn its outermost worlds, those within 1 parsec of the farthest from the capital, empty: their people move to the nearest of its worlds closer to the capital, which gains 1 population (and 1 on its limit if full), and the rest are gone. The emptied worlds keep their limits, ports and cities: they count as ruins for whoever settles them (+1 on Research). When only the capital is left, it empties too, and a monument stands on it.
 
-**Goal:** Its empty worlds are a prize for whoever settles them first.
+**Goal:** To ascend all its people from the map. When the capital is empty the power is gone for good.
 
 ### Precursors wake
 

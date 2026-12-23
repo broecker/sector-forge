@@ -42,7 +42,7 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
       : kind === 'darkness' ? `${some(dark, 'star')} ${dark === 1 ? 'has' : 'have'} gone out since ${e.year}${novas ? `, ${novas === 1 ? 'one' : novas} of them as ${novas === 1 ? 'a supernova' : 'supernovas'}` : ''}.${(e.doomed ?? []).length ? ` Failing now, and being evacuated: ${(e.doomed ?? []).map(x => `${name(x.id)} (dark by ${x.at})`).join(', ')}.` : ''} Nobody knows which is next.`
       : kind === 'filter' ? `Since ${e.year} every power knows what waits at tech level 15. ${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length || 'No'} power${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length === 1 ? ' has' : 's have'} gone through it so far.`
       : kind === 'night' ? ((e.over ?? 0) > s.year ? `Jump drives have been failing since ${e.year}. The comm lines are dark, and every world is on its own.` : `The Long Night lasted from ${e.year} to ${e.over}. Not everything came back.`)
-      : kind === 'ascension' ? (x?.ended === null ? `The ${x.name} is leaving, world by world.` : `The ${x?.name ?? 'old power'} left in ${e.over}. Its empty worlds are there for the taking.`)
+      : kind === 'ascension' ? (x?.ended === null ? `The ${x.name} is leaving, world by world, drawing its people in toward ${name(x.capital)}.` : `The ${x?.name ?? 'old power'} ascended in ${e.over}. Its empty cities are there for the taking, and its monument stands on ${name(x!.capital)}.`)
       : x?.ended === null ? `The ${x.name} woke in the precursor ruins in ${e.year} and took back the worlds around them.` : `The precursors who woke in ${e.year} are gone again.`
     situation.push({ title: ENDINGS[kind].name, text, world: x?.capital })
   }
@@ -110,6 +110,7 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
   const site = (kind: string) => worlds.filter(w => b.luck.get(w.id)!.site === kind && s.worlds[w.id]?.known.length)
   add(people.filter(w => s.worlds[w.id].takenFrom !== undefined && s.year - (s.worlds[w.id].taken ?? -99) < 20), w => ({ title: `The occupation of ${w.name}`, text: `The garrison answers to the ${held(w.id)?.name ?? 'last people to land one'}. The people still fly the old flag at night, and someone is paying for weapons.` }))
   add(people.filter(w => s.worlds[w.id].unrest > 0), w => ({ title: `${w.name} is about to blow`, text: 'The governor wants the ringleaders found. The ringleaders want a ship.' }))
+  add(worlds.filter(w => s.worlds[w.id]?.monument), w => { const m = s.worlds[w.id].monument!; return { title: `The monument on ${w.name}`, text: `The ${m.name} left it when they ascended in ${m.year}. Nobody can read the inscription. Three universities, a cult and a mining company all want to be the first.` } })
   add(site('ruins'), w => ({ title: `The ruins on ${w.name}`, text: w.population ? 'The digs are closed to outsiders this season. No reason was given.' : 'Nobody lives there. Somebody has been landing there anyway.' }))
   add(worlds.filter(w => (s.worlds[w.id]?.quarantine ?? 0) > s.year), w => ({ title: `${w.name} is off limits`, text: `It is ${w.hazards[0]}. A client wants something brought out before then.` }))
   add(bandsOf(s).map(x => now.world(x.base)!), w => { const x = s.bands[s.worlds[w.id].band!]; return { title: `An offer from the ${x.name}`, text: `They need a crew with clean papers for one run out of ${w.name}. They pay in advance, which is the worrying part.` } })
@@ -187,7 +188,7 @@ export function moments(last: HState, most = 8): Moment[] {
     if (e.end) {
       // The end game, which outranks everything: its first year, the last quiet years before it, and how it ends.
       const first = e.kind !== 'fall' && t !== 'Dawn after the Long Night'
-      picks.push({ turn: e.turn, year: e.turn * YEARS, tag: 'end', title: t, text: `${e.text} ${first ? 'Nothing on the map will be the same.' : 'The survivors start to count what is left.'}`, world: e.worlds[0], skip: e.id, score: first ? 10 : 8 })
+      picks.push({ turn: e.turn, year: e.turn * YEARS, tag: 'end', title: t, text: `${e.text} ${first ? 'Nothing on the map will be the same.' : t.endsWith('has ascended') ? 'Its empty cities are there for the taking.' : 'The survivors start to count what is left.'}`, world: e.worlds[0], skip: e.id, score: first ? 10 : 8 })
       if (first && e.turn > 2) picks.push({ turn: e.turn - 2, year: (e.turn - 2) * YEARS, tag: 'eve of the end', title: 'The last quiet years', text: `Ten years before: ${t}. The players have time to make plans that will not survive it.`, world: e.worlds[0], skip: e.id, score: 9 })
       continue
     }
