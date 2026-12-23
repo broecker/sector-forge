@@ -1,6 +1,6 @@
 # Sector Forge
 
-A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.18.
+A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.19.
 
 **Try it: https://broecker.github.io/sector-forge/** — rebuilt from `main` on every push.
 
@@ -14,6 +14,7 @@ A seeded sector generator, history simulator and map explorer, built on the open
 - `src/campaign.ts` turns any step into a campaign start: powers, flashpoints, starting worlds, hooks.
 - `src/territory.ts` works out borders for the map.
 - `src/news.ts` sorts events into seven kinds with one icon each, shared by the log and the map.
+- `src/campaign.ts` also picks good years to start a campaign (`moments`): the eve of each war, secessions, falls and succession crises, finds and natives, first contacts, treaties, new borderlands and pirates, plagues and crashes. At most 8, 10 years apart, 2 of a kind, each with the big news of the next 25 years for the referee. The Campaign tab reads the whole history ahead in the background to list them.
 - `src/app.ts` and `web/index.html` are the map explorer. The map shades one of three layers: Powers (each power's colour), People (a heatmap of people per hex) and Frontiers (each power's heartland in grey, its frontier hatched amber, borderlands cross-hatched, capitals and core worlds as solid dots).
 - `src/cli.ts` prints sectors as text or JSON.
 

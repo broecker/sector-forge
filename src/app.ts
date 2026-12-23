@@ -5,7 +5,7 @@ import * as T from './tables.ts'
 import { Lab, type Result } from './lab.ts'
 import { rulebook } from './rulebook.ts'
 import { FORMS, NUMBERS, TABLES, signed, type NumberKey, type TableKey, type Tweaks } from './rules.ts'
-import { brief, campaignText, type Brief, type Note } from './campaign.ts'
+import { brief, campaignText, moments, type Brief, type Moment, type Note } from './campaign.ts'
 import { ALL, GROUPS, groupOf, svg, type Group } from './news.ts'
 import { realms, type Realm, type Wilds } from './territory.ts'
 
@@ -556,6 +556,37 @@ function lawless(s: Hist.HState): string {
     `<tr><td><button data-see="${x.base}">${x.name}</button></td><td>${Object.values(s.worlds).filter(h => h.band === x.id).length}</td><td>${x.strength}</td></tr>`).join('') || '<tr><td>No pirate band so far</td><td></td><td></td></tr>'}</tbody></table>` : ''
 }
 
+/** Good years to start, read from the whole history. Worked out in the background, a slice at a time, without touching the timeline. */
+let scan: { key: string; s: Hist.HState; list: Moment[] | null } | null = null
+let yearsOpen = true
+const TAG_GROUP: Record<string, Group> = { 'eve of war': 'war', upheaval: 'upheaval', find: 'finds', contact: 'diplomacy', peace: 'diplomacy', politics: 'upheaval', lawless: 'trouble', trouble: 'trouble' }
+function readAhead() {
+  const mine = scan = { key: boardKey, s: frames[frames.length - 1], list: null as Moment[] | null }
+  const slice = () => {
+    if (scan !== mine || boardKey !== mine.key) return
+    const until = performance.now() + 30
+    while (mine.s.turn < LAST && performance.now() < until) mine.s = Hist.step(board!, mine.s)
+    if (mine.s.turn < LAST) {
+      const el = document.getElementById('scanning')
+      if (el) el.textContent = `Reading the history: year ${mine.s.year} of ${LAST * Hist.YEARS}`
+      setTimeout(slice)
+      return
+    }
+    mine.list = moments(mine.s)
+    if (state.tab === 'campaign' && !playing && !working) campaignPanel()
+  }
+  setTimeout(slice)
+}
+function goodYears(s: Hist.HState): string {
+  if (scan?.key !== boardKey) readAhead()
+  const list = scan!.list
+  const body = !list ? `<p class="soft" id="scanning" role="status">Reading the history</p>`
+    : !list.length ? '<p class="soft">Nothing much happens in this history. Any year will do.</p>'
+    : `<p class="soft" style="margin-top:4px">Turning points in ${LAST * Hist.YEARS} years of this history. Pick one to see the map and the campaign start for that year. The “then” lines are for the referee.</p>
+      <ol class="news years">${list.map(m => `<li class="w3${m.turn === s.turn ? ' here' : ''}"><button class="yr" data-open="${m.turn} ${m.world ?? ''}" aria-label="Go to year ${m.year}">${m.year}</button>${svg(TAG_GROUP[m.tag])}<div><button data-open="${m.turn} ${m.world ?? ''}">${m.title}</button>${m.turn === s.turn ? ' <span class="chip">On the map</span>' : ''}<p>${m.text}</p>${m.next.length ? `<p class="then">Then: ${m.next.map(n => `${n.year} ${n.title}`).join('; ')}</p>` : ''}</div></li>`).join('')}</ol>`
+  return `<details class="years" id="years"${yearsOpen ? ' open' : ''}><summary>Good years to start</summary>${body}</details>`
+}
+
 function campaignPanel() {
   const el = $('p-campaign'), s = past()
   if (!s || !board) { el.innerHTML = noHistory; return }
@@ -566,7 +597,7 @@ function campaignPanel() {
   if (playing || working) { el.innerHTML = head + table; return }
   if (told?.state !== s) told = { state: s, brief: brief(board, s, sector) }
   const x = told.brief
-  el.innerHTML = `${head}<p>${x.summary.replace(/^Year \d+\. /, '')}</p>${table}
+  el.innerHTML = `${goodYears(s)}${head}<p>${x.summary.replace(/^Year \d+\. /, '')}</p>${table}
     ${lawless(s)}
     ${gone.length ? `<p class="soft" style="margin-top:8px">Gone: ${gone.map(p => `${p.name} (${p.founded}–${p.ended})`).join(', ')}</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="go" id="cbrief">Copy campaign start for ${s.year}</button></div>
@@ -1034,6 +1065,15 @@ function listen() {
     else if (b.id === 'try') runTrial(trial?.results ? (trial.n >= 200 ? 400 : trial.n * 2) : 25)
     else if (b.id === 'stoptrial') { trial = null; trialView() }
     else if (d.turn) { play(false); goTo(Number(d.turn)); refresh() }
+    else if (d.open) {
+      const [turn, id] = d.open.split(' ')
+      play(false)
+      goTo(Number(turn))
+      if (id) state.selected = id
+      yearsOpen = false // fold the list away, so the campaign start for that year is right there
+      refresh()
+      $('p-campaign').scrollTop = 0
+    }
     else if (d.kind) { const k = d.kind as Group; state.mute = state.mute.includes(k) ? state.mute.filter(g => g !== k) : [...state.mute, k]; refresh() }
     else if (b.id === 'more') { logLength += 100; refresh() }
     else if (b.id === 'begin') { state.mode = 'history'; rebuild(); fit(); refresh() }
@@ -1052,6 +1092,7 @@ function listen() {
     else if (b.id === 'origin') { state.origin = state.selected; refresh() }
     else if (b.id === 'clear') { state.origin = null; refresh() }
   })
+  $('p-campaign').addEventListener('toggle', e => { if ((e.target as HTMLElement).id === 'years') yearsOpen = (e.target as HTMLDetailsElement).open }, true)
   $('knobs').addEventListener('toggle', e => { const t = e.target as HTMLDetailsElement, k = t.dataset.keep; if (k) t.open ? open.add(k) : open.delete(k) }, true)
   on('panel', 'change', (e: Event) => {
     const t = e.target as HTMLInputElement

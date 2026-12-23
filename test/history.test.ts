@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as C from '../src/core.ts'
 import * as H from '../src/history.ts'
 import { readFileSync } from 'node:fs'
-import { brief, campaignText } from '../src/campaign.ts'
+import { brief, campaignText, moments } from '../src/campaign.ts'
 import { Lab } from '../src/lab.ts'
 import { rulebook } from '../src/rulebook.ts'
 import { FORMS, TABLES, lookup, type TableKey } from '../src/rules.ts'
@@ -405,4 +405,27 @@ test('special sites turn up as often as the dice say', () => {
   for (let i = 0; i < 80; i++) for (const l of board(`site${i}`).luck.values()) { n++; count[l.site] = (count[l.site] ?? 0) + 1 }
   for (const [site, p] of [['ruins', 1 / 108], ['hazard', 1 / 108], ['lode', 1 / 36]] as const)
     assert.ok(Math.abs(count[site] / n - p) < 4 * Math.sqrt(p / n), `${site}: ${count[site]} of ${n}`)
+})
+
+test('good years to start: spread out, varied, and each eve of war comes before its war', () => {
+  for (const seed of ['first light', 'tharnus zecusus', 'quiet rift']) {
+    const b = new H.Board(C.Sector.generate(C.newConfig(seed)), { powers: 3, run: 1 })
+    const frames = [H.begin(b)]
+    for (let i = 0; i < 120; i++) frames.push(H.step(b, frames[frames.length - 1]))
+    const list = moments(frames[frames.length - 1])
+    assert.ok(list.length >= 3 && list.length <= 8, `${seed}: ${list.length}`)
+    list.forEach((m, i) => {
+      assert.equal(m.year, m.turn * H.YEARS)
+      if (i) assert.ok(m.turn - list[i - 1].turn >= 2, `${seed}: ${list[i - 1].year} and ${m.year} too close`)
+      assert.ok(m.next.every(n => n.year > m.year - H.YEARS && n.year <= m.year + 25))
+      if (m.tag === 'eve of war') {
+        const s = frames[m.turn], war = frames[frames.length - 1].wars.find(w => m.title.endsWith(w.name))!
+        assert.ok(!s.wars.some(w => w.id === war.id), `${seed}: ${war.name} has begun by ${m.year}`)
+        assert.ok(frames[m.turn + 1].wars.some(w => w.id === war.id), `${seed}: ${war.name} doesn't begin next`)
+      }
+    })
+    const tags = new Map<string, number>()
+    for (const m of list) tags.set(m.tag, (tags.get(m.tag) ?? 0) + 1)
+    assert.ok([...tags.values()].every(n => n <= 2))
+  }
 })

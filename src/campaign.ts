@@ -1,6 +1,6 @@
 // Turns any moment of a simulated history into a campaign opening: who holds what, what is about to happen, where to start.
 import * as C from './core.ts'
-import { EDGES, INDEPENDENT, bandsOf, draw, jumpOf, living, relation, relationKey, tradePartners, type Board, type HState } from './history.ts'
+import { EDGES, INDEPENDENT, YEARS, bandsOf, draw, jumpOf, living, relation, relationKey, tradePartners, type Board, type HState } from './history.ts'
 import type { Sector, World, WorldId } from './core.ts'
 import { FORMS } from './rules.ts'
 
@@ -125,4 +125,76 @@ export function campaignText(b: Board, s: HState, now: Sector): string {
   out.push('', 'HISTORY', ...s.events.filter(e => e.weight >= 3).map(e => `${String(e.year).padStart(4)}  ${e.title}. ${e.text}`))
   out.push('', C.sectorText(now).trimEnd())
   return out.join('\n') + '\n'
+}
+
+/** A good year to open a campaign: something has just happened, or is about to. */
+export interface Moment {
+  turn: number
+  year: number
+  /** What kind of opening: eve of war, upheaval, find, contact, peace, lawless, trouble or politics. */
+  tag: string
+  title: string
+  text: string
+  world?: WorldId
+  /** The big news of the next 25 years, for the referee. */
+  next: { year: number; title: string }[]
+}
+
+const HOOK: Record<string, string> = {
+  upheaval: 'Old loyalties are not settled yet, and everybody is choosing a side.',
+  find: 'Prospectors, scholars and claim-jumpers are already on their way.',
+  contact: 'Nobody knows yet what the strangers want, or what they will pay for.',
+  peace: 'The borders are new, and plenty of veterans need work.',
+  lawless: 'Smugglers, deserters and would-be warlords are moving in.',
+  trouble: 'Ports close, ships are turned away, and somebody has to carry the medicine.',
+  politics: 'Envoys, spies and smugglers all have more work than usual, and every faction is hiring.',
+}
+
+/** Every opening worth suggesting in a history, read from its last state: at most 8, at least 10 years apart, no more than 2 of a kind. */
+export function moments(last: HState, most = 8): Moment[] {
+  const events = last.events, picks: (Omit<Moment, 'next'> & { score: number; skip?: number })[] = []
+  const big = (turn: number, not?: number) => events.filter(e => e.turn === turn && e.weight >= 3 && e.id !== not).reduce((n, e) => n + e.weight, 0)
+  // The eve of each war: one turn before it begins, so the players can see it coming.
+  last.wars.forEach((w, i) => {
+    const turn = Math.round(w.started / YEARS) - 1
+    if (turn < 1) return
+    const p = last.powers[w.a], q = last.powers[w.b], start = events.find(e => e.kind === 'war' && e.title === `${w.name} begins`)
+    const long = (w.ended ?? last.year) - w.started
+    picks.push({
+      turn, year: turn * YEARS, tag: 'eve of war', title: `Eve of the ${w.name}`, world: start?.worlds[0] ?? q.capital, skip: start?.id,
+      text: `The ${p.name} and the ${q.name} are five years from war over ${w.cause}. Start here and the players can see it coming, or try to stop it.${long >= 20 ? ` It will last ${long} years.` : ''}`,
+      score: 5 + (i === 0 ? 1 : 0) + (long >= 20 ? 1 : 0),
+    })
+  })
+  for (const e of events) {
+    if (!e.turn) continue
+    const t = e.title
+    const [tag, score] =
+      e.kind === 'secession' ? ['upheaval', 5]
+      : e.kind === 'fall' ? ['upheaval', 4]
+      : e.kind === 'revolt' && t.startsWith('Succession crisis') ? ['politics', 4]
+      : e.kind === 'revolt' && e.weight >= 2 ? ['upheaval', 2]
+      : e.kind === 'war' && t.includes('government moves') ? ['upheaval', 3]
+      : e.kind === 'contact' && t.startsWith('Natives') ? ['find', 4]
+      : e.kind === 'discovery' ? ['find', t.startsWith('Ruins') ? 4 : 3]
+      : e.kind === 'contact' && t.startsWith('First contact') ? ['contact', 4]
+      : e.kind === 'treaty' ? ['peace', 3]
+      : e.kind === 'disaster' && / (gather|take|falls to nobody|borderlands)/.test(t) ? ['lawless', 3]
+      : e.kind === 'disaster' && (t.endsWith('plague') || t.endsWith(' crash')) ? ['trouble', 3]
+      : e.kind === 'alliance' || (e.kind === 'diplomacy' && / (alliance ends|talks collapse)/.test(t)) ? ['politics', e.weight >= 3 ? 3 : 2]
+      : ['', 0]
+    if (!tag) continue
+    picks.push({ turn: e.turn, year: e.turn * YEARS, tag, title: t, text: `${e.text} ${HOOK[tag]}`, world: e.worlds[0], skip: e.id, score: score + Math.min(2, big(e.turn, e.id) / 4) })
+  }
+  const chosen: typeof picks = [], kinds = new Map<string, number>()
+  for (const x of picks.sort((a, z) => z.score - a.score || a.turn - z.turn)) {
+    if (chosen.length >= most) break
+    if ((kinds.get(x.tag) ?? 0) >= 2 || chosen.some(c => Math.abs(c.turn - x.turn) < 2)) continue
+    chosen.push(x)
+    kinds.set(x.tag, (kinds.get(x.tag) ?? 0) + 1)
+  }
+  return chosen.sort((a, z) => a.turn - z.turn).map(({ score: _, skip, ...x }) => ({
+    ...x,
+    next: events.filter(e => e.weight >= 3 && e.id !== skip && e.turn > x.turn && e.turn <= x.turn + 5).slice(0, 3).map(e => ({ year: e.year, title: e.title })),
+  }))
 }
