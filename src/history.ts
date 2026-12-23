@@ -1464,7 +1464,6 @@ class Turn {
     const settled = Object.values(s.worlds).filter(h => h.pop).length
     if (kind === 'darkness') return settled >= R.DARK_AT.share * b.base.size && d.d6() >= R.DARK_AT.roll
     if (kind === 'precursors' && !this.ruins().length) return false
-    if (kind === 'night') return Object.values(s.worlds).filter(h => h.pop).length >= R.END_AT.share * b.base.size
     if (kind === 'ascension') return living(s).some(p => !p.role && p.tech >= 15 && this.owned[p.id].length)
     return settled >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
   }
