@@ -2,7 +2,7 @@
 // Sector Forge rules, copyright 2026 Markus Broecker. See LICENSES/CC-BY-SA-4.0.txt.
 //
 // The rulebook, written around the tables the engine plays. `npm run rules` saves it as RULES.md; the page shows the same text.
-import { FORMS, NUMBERS, ODDS, POSTURES, SITE_SCORE, TABLES, TRAIT_ACTION, signed, type Action, type NumberKey, type TableKey, type Trait } from './rules.ts'
+import { END_AT, ENDINGS, FORMS, NUMBERS, ODDS, POSTURES, SITE_SCORE, TABLES, TRAIT_ACTION, signed, type Action, type NumberKey, type TableKey, type Trait } from './rules.ts'
 
 const n = (key: NumberKey) => NUMBERS[key].value
 const range = (from: number, next: number | undefined, first: boolean) => next === undefined ? `${from}+` : first ? `${next - 1} or less` : next - 1 === from ? `${from}` : `${from}-${next - 1}`
@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.21, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.22, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -245,6 +245,12 @@ A **strategic outpost** is a stepping stone, if the world has no liquid water or
 - **Talk:** a free world in range first, the biggest. Otherwise the power it has the most tension with.
 - **Attack:** the world they quarrel over, otherwise the biggest. It sends half its squadrons, or as many as it takes to match the defenders. It never attacks at worse than even odds, and goes for a capital only with twice the enemy's whole fleet, sending everything.
 - **Defend:** everything for a capital, half for a naval base or a disputed world, otherwise a third.
+
+## End game (optional)
+
+At setup, tick any of the endings below. Once ${END_AT.share * 100}% of the worlds on the map are settled, roll 2D6 at the end of each turn: on ${END_AT.roll}+ the end game begins, and the dice pick one of the ticked endings. Only one ending happens in a history. With none ticked, the history simply goes on.
+
+${Object.values(ENDINGS).map(x => `- **${x.name}:** ${x.text}`).join('\n')}
 
 ## Licence
 

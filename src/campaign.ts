@@ -2,7 +2,7 @@
 import * as C from './core.ts'
 import { EDGES, INDEPENDENT, YEARS, bandsOf, draw, jumpOf, living, relation, relationKey, tradePartners, type Board, type HState } from './history.ts'
 import type { Sector, World, WorldId } from './core.ts'
-import { FORMS } from './rules.ts'
+import { ENDINGS, FORMS } from './rules.ts'
 
 export interface Note { title: string; text: string; world?: WorldId }
 export interface Brief {
@@ -28,10 +28,24 @@ export function brief(b: Board, s: HState, now: Sector): Brief {
   const about = powers.map(p => {
     const t = p.traits, bent = [t.war >= 1 && 'quick to fight', t.trade >= 1 && 'built on trade', t.explore >= 1 && 'always looking outward', t.unity >= 1 && 'close-knit', t.unity < 0 && 'always arguing with itself'].filter(Boolean)
     const long = wars.find(w => (w.a === p.id || w.b === p.id) && s.year - w.started >= 15)
+    const role = p.role === 'interloper' ? `came in over the ${p.from} edge in ${p.founded} with a fleet nobody could match, and it talks to nobody. ` : p.role === 'precursor' ? `woke in the precursor ruins in ${p.founded}, and its ships are older than anyone's history. ` : ''
+    if (role) return { id: p.id, text: `The ${p.name} ${role}It holds ${some(p.worlds, 'world')} from ${name(p.capital)}, at tech level ${p.tech}, with ${some(p.fleet, 'squadron')}.` }
     return { id: p.id, text: `The ${p.name} is ${FORMS[p.gov].what}${bent.length ? ', ' + bent.join(' and ') : ''}, with law level ${p.law} at home. ${p.from ? `It came in over the ${p.from} (${EDGES[p.from]}) edge, and its homeland lies beyond the map. ` : s.worlds[p.capital]?.native === p.short ? `It is the power of the ${p.short}, who were here first. ` : ''}It governs ${some(p.worlds, 'world')} from ${name(p.capital)}, flies Jump-${jumpOf(p)} ships at tech level ${p.tech}, earns ${p.income} RU a turn and keeps ${p.fleet ? some(p.fleet, 'squadron') : 'no squadrons'}${long ? '. Its people are tired of war' : ''}.` }
   })
 
   const situation: Note[] = []
+  // The end game comes first: nothing else matters as much.
+  const e = s.end
+  if (e) {
+    const x = e.power !== undefined && e.power >= 0 ? s.powers[e.power] : undefined, dark = Object.values(s.worlds).filter(h => h.dark !== undefined).length
+    const text = e.kind === 'interloper' ? (x?.ended === null ? `The ${x.name} has been at war with everyone it can reach since ${e.year}. It razes the colonies it takes.` : `The ${x?.name ?? 'interloper'} withdrew in ${e.over ?? x?.ended}. Its borderlands are still there.`)
+      : e.kind === 'darkness' ? `${some(dark, 'star')} ${dark === 1 ? 'has' : 'have'} gone out since ${e.year}. Nobody knows which is next.`
+      : e.kind === 'filter' ? `Since ${e.year} every power knows what waits at tech level 15. ${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length || 'No'} power${s.powers.filter(p => s.events.some(v => v.title === `${p.name} passes the filter`)).length === 1 ? ' has' : 's have'} gone through it so far.`
+      : e.kind === 'night' ? ((e.over ?? 0) > s.year ? `Jump drives have been failing since ${e.year}. The comm lines are dark, and every world is on its own.` : `The Long Night lasted from ${e.year} to ${e.over}. Not everything came back.`)
+      : e.kind === 'ascension' ? (x?.ended === null ? `The ${x.name} is leaving, world by world.` : `The ${x?.name ?? 'old power'} left in ${e.over}. Its empty worlds are there for the taking.`)
+      : x?.ended === null ? `The ${x.name} woke in the precursor ruins in ${e.year} and took back the worlds around them.` : `The precursors who woke in ${e.year} are gone again.`
+    situation.push({ title: ENDINGS[e.kind].name, text, world: x?.capital })
+  }
   for (const w of wars) {
     const last = s.events.findLast(e => e.battle && [w.a, w.b].includes(e.battle.attacker) && [w.a, w.b].includes(e.battle.defender))
     const lead = Math.abs(w.score) < 2 ? 'Neither side has the upper hand.' : `The ${s.powers[w.score > 0 ? w.a : w.b].name} has the upper hand.`
@@ -131,7 +145,7 @@ export function campaignText(b: Board, s: HState, now: Sector): string {
 export interface Moment {
   turn: number
   year: number
-  /** What kind of opening: eve of war, upheaval, find, contact, peace, lawless, trouble or politics. */
+  /** What kind of opening: end, eve of the end, eve of war, upheaval, find, contact, peace, lawless, trouble or politics. */
   tag: string
   title: string
   text: string
@@ -141,6 +155,7 @@ export interface Moment {
 }
 
 const HOOK: Record<string, string> = {
+  end: 'The survivors start to count what is left.',
   upheaval: 'Old loyalties are not settled yet, and everybody is choosing a side.',
   find: 'Prospectors, scholars and claim-jumpers are already on their way.',
   contact: 'Nobody knows yet what the strangers want, or what they will pay for.',
@@ -169,8 +184,16 @@ export function moments(last: HState, most = 8): Moment[] {
   for (const e of events) {
     if (!e.turn) continue
     const t = e.title
+    if (e.end) {
+      // The end game, which outranks everything: its first year, the last quiet years before it, and how it ends.
+      const first = e.kind !== 'fall' && t !== 'Dawn after the Long Night'
+      picks.push({ turn: e.turn, year: e.turn * YEARS, tag: 'end', title: t, text: `${e.text} ${first ? 'Nothing on the map will be the same.' : 'The survivors start to count what is left.'}`, world: e.worlds[0], skip: e.id, score: first ? 10 : 8 })
+      if (first && e.turn > 2) picks.push({ turn: e.turn - 2, year: (e.turn - 2) * YEARS, tag: 'eve of the end', title: 'The last quiet years', text: `Ten years before: ${t}. The players have time to make plans that will not survive it.`, world: e.worlds[0], skip: e.id, score: 9 })
+      continue
+    }
     const [tag, score] =
-      e.kind === 'secession' ? ['upheaval', 5]
+      e.kind === 'disaster' && t.endsWith('passes the filter') ? ['end', 8]
+      : e.kind === 'secession' ? ['upheaval', 5]
       : e.kind === 'fall' ? ['upheaval', 4]
       : e.kind === 'revolt' && t.startsWith('Succession crisis') ? ['politics', 4]
       : e.kind === 'revolt' && e.weight >= 2 ? ['upheaval', 2]

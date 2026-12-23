@@ -2,7 +2,7 @@
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.21, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.22, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -457,6 +457,17 @@ A **strategic outpost** is a stepping stone, if the world has no liquid water or
 - **Talk:** a free world in range first, the biggest. Otherwise the power it has the most tension with.
 - **Attack:** the world they quarrel over, otherwise the biggest. It sends half its squadrons, or as many as it takes to match the defenders. It never attacks at worse than even odds, and goes for a capital only with twice the enemy's whole fleet, sending everything.
 - **Defend:** everything for a capital, half for a naval base or a disputed world, otherwise a third.
+
+## End game (optional)
+
+At setup, tick any of the endings below. Once 50% of the worlds on the map are settled, roll 2D6 at the end of each turn: on 10+ the end game begins, and the dice pick one of the ticked endings. Only one ending happens in a history. With none ticked, the history simply goes on.
+
+- **The interloper:** A power far stronger than any on the map comes in over an edge: two tech levels above the best power (15 at most), twice the biggest fleet (12 squadrons at least), 3 more squadrons and one more attack every turn. It is at war with every power it can reach, never talks or makes peace, settles nothing, and razes the colonies it takes: only core worlds are kept. Powers that fight it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours that are spared turn on those that are not (+2 on Relations rolls). After 150 years, or once its fleet is gone, it withdraws over its edge and leaves borderlands behind.
+- **The stars go out:** One star goes out at once, chosen at random, and then each turn 1D6: 1–3 none, 4–5 one more, 6 two more. Everyone there dies, the world can never be settled again, and it is closed to traffic. A power that loses its capital moves, or fades away with fewer than 3 worlds.
+- **The great filter:** Physicists everywhere publish the same warning. Research gets +1 for every power from now on. A power at tech level 15 rolls 2D6 each turn: on 10+ it destroys itself. Every world within 2 to 4 parsecs of its capital (2 + 1D6÷3) dies with it, whoever owns it, and stays closed for 100 years. Its other worlds become borderlands.
+- **The Long Night:** Jump drives start to fail across the map, for 8 + 2D6 turns. Every comm line goes dark, so every world is out of touch. Nobody researches or settles. Income is halved. Each power loses a tech level on 1–2 on 1D6 each turn, down to 9. Then dawn: comm lines return, and so does everything else.
+- **Ascension:** The most advanced power transcends. Over three turns its people leave: half its worlds empty in the first turn, the rest in the second, the capital in the third. It does nothing else meanwhile. Its fleet goes with them and its wars end. The empty worlds keep their limits and are open to anyone.
+- **Precursors wake:** With this ending in play the map holds at least one precursor ruin for each subsector. All of them switch on at once: a precursor power at tech level 15 rises at the ruins, takes every world within 1 parsec of them except capitals, and goes to war with everyone it took worlds from. It starts with 6 squadrons and one more for each ruin, gets 1 more a turn for 10 turns (20 at most), has one more attack each turn, and is −2 on Peace rolls.
 
 ## Licence
 

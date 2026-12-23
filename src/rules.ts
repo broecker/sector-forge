@@ -195,3 +195,17 @@ export function lookup(key: TableKey, total: number): Row {
   const rows: Row[] = TABLES[key].rows
   return rows.findLast(r => r.from <= total) ?? rows[0]
 }
+
+// ---------- the end game ----------
+
+export type Ending = 'interloper' | 'darkness' | 'filter' | 'night' | 'ascension' | 'precursors'
+/** Once half the worlds are settled, 2D6 each turn: on 10+ one of the endings chosen at setup begins, picked at random. */
+export const END_AT = { share: 0.5, roll: 10 }
+export const ENDINGS: Record<Ending, { name: string; text: string }> = {
+  interloper: { name: 'The interloper', text: 'A power far stronger than any on the map comes in over an edge: two tech levels above the best power (15 at most), twice the biggest fleet (12 squadrons at least), 3 more squadrons and one more attack every turn. It is at war with every power it can reach, never talks or makes peace, settles nothing, and razes the colonies it takes: only core worlds are kept. Powers that fight it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours that are spared turn on those that are not (+2 on Relations rolls). After 150 years, or once its fleet is gone, it withdraws over its edge and leaves borderlands behind.' },
+  darkness: { name: 'The stars go out', text: 'One star goes out at once, chosen at random, and then each turn 1D6: 1–3 none, 4–5 one more, 6 two more. Everyone there dies, the world can never be settled again, and it is closed to traffic. A power that loses its capital moves, or fades away with fewer than 3 worlds.' },
+  filter: { name: 'The great filter', text: 'Physicists everywhere publish the same warning. Research gets +1 for every power from now on. A power at tech level 15 rolls 2D6 each turn: on 10+ it destroys itself. Every world within 2 to 4 parsecs of its capital (2 + 1D6÷3) dies with it, whoever owns it, and stays closed for 100 years. Its other worlds become borderlands.' },
+  night: { name: 'The Long Night', text: 'Jump drives start to fail across the map, for 8 + 2D6 turns. Every comm line goes dark, so every world is out of touch. Nobody researches or settles. Income is halved. Each power loses a tech level on 1–2 on 1D6 each turn, down to 9. Then dawn: comm lines return, and so does everything else.' },
+  ascension: { name: 'Ascension', text: 'The most advanced power transcends. Over three turns its people leave: half its worlds empty in the first turn, the rest in the second, the capital in the third. It does nothing else meanwhile. Its fleet goes with them and its wars end. The empty worlds keep their limits and are open to anyone.' },
+  precursors: { name: 'Precursors wake', text: 'With this ending in play the map holds at least one precursor ruin for each subsector. All of them switch on at once: a precursor power at tech level 15 rises at the ruins, takes every world within 1 parsec of them except capitals, and goes to war with everyone it took worlds from. It starts with 6 squadrons and one more for each ruin, gets 1 more a turn for 10 turns (20 at most), has one more attack each turn, and is −2 on Peace rolls.' },
+}

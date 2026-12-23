@@ -116,6 +116,7 @@ table.rb td,table.rb th{text-align:left;height:auto;padding:7px 12px 7px 0;verti
 #trial table td:first-child{padding-right:8px;line-height:1.25}#trial table+table{margin-top:20px}
 .headline{display:flex;gap:8px;align-items:flex-start;margin-top:6px}.headline button{border:0;background:none;padding:0;min-height:0;text-align:left;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .years{margin:0 0 18px;border-bottom:1px solid var(--line);padding-bottom:6px}.years summary{font-size:20px;justify-content:space-between}.years summary::after{content:"Show";font-size:15px;font-weight:500;color:var(--soft)}.years[open] summary::after{content:"Hide"}.years .news li.here{background:var(--fill);margin:0 -8px;padding-left:8px;padding-right:8px}.years .then{font-size:14px;margin-top:4px;color:var(--soft);font-style:italic}.years .chip{font-size:13px;margin:0 0 0 6px;vertical-align:1px}
+.ends{border:1px solid var(--line);border-radius:4px;margin:12px 0 0;padding:4px 12px 8px}.ends[hidden]{display:none}.ends legend{font-weight:600;padding:0 4px}.ends p{font-size:15px;margin-bottom:4px}
 .notes{list-style:none;margin:6px 0 0;padding:0}
 button.wl{display:inline;border:0;background:none;padding:0;min-height:0;font:inherit;font-weight:inherit;color:inherit;text-decoration:underline dotted;text-decoration-color:var(--soft);text-underline-offset:3px;cursor:pointer}button.wl:hover{color:var(--blue);text-decoration-style:solid}.notes li{padding:8px 0;border-bottom:1px solid var(--line)}.notes b{font-weight:600}
 </style>
@@ -151,6 +152,7 @@ button.wl{display:inline;border:0;background:none;padding:0;min-height:0;font:in
       <label>The map shows<select id="mode"><option value="history">A simulated history</option><option value="book">Worlds as the book rolls them</option></select></label>
       <label>Powers at the start<select id="npowers"></select></label>
       <button id="rerun">Same stars, new history</button></div>
+    <fieldset id="endgame" class="ends"></fieldset>
     <h3>Stars</h3>
     <div class="row" style="margin-top:16px">
       <label>Size<select id="size"><option value="1x1">1 subsector</option><option value="2x1">2 subsectors, 2 × 1</option><option value="2x2">4 subsectors, 2 × 2</option><option value="3x2">6 subsectors, 3 × 2</option><option value="3x3">9 subsectors, 3 × 3</option><option value="4x4">16 subsectors, a full sector</option></select></label>

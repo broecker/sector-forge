@@ -7,6 +7,7 @@ import { brief, campaignText, moments } from '../src/campaign.ts'
 import { Lab } from '../src/lab.ts'
 import { rulebook } from '../src/rulebook.ts'
 import { FORMS, TABLES, lookup, type TableKey } from '../src/rules.ts'
+import * as R from '../src/rules.ts'
 
 const board = (seed: string, powers = 3, density: C.Density = 'standard', size: C.Size = '2x2') =>
   new H.Board(C.Sector.generate(C.newConfig(seed, density, size)), { powers, run: 1 })
@@ -450,4 +451,90 @@ test('a capital won by breaking away keeps the starport it had, then grows into 
     }
   }
   assert.ok(checked >= 10, `only ${checked} checked`)
+})
+
+// ---------- the end game ----------
+
+const ending = (kind: R.Ending, seed = 'first light', turns = 70) => {
+  const b = new H.Board(C.Sector.generate(C.newConfig(seed)), { powers: 3, run: 1, endgame: [kind] })
+  const frames = [H.begin(b)]
+  for (let i = 0; i < turns; i++) frames.push(H.step(b, frames[frames.length - 1]))
+  const last = frames[frames.length - 1], at = frames.findIndex(f => f.end)
+  return { b, frames, last, at }
+}
+
+test('end game: nothing without it, and it begins only once half the worlds are settled', () => {
+  const plain = new H.Board(C.Sector.generate(C.newConfig('first light')), { powers: 3, run: 1 })
+  let s = H.begin(plain)
+  for (let i = 0; i < 70; i++) s = H.step(plain, s)
+  assert.equal(s.end, undefined)
+  for (const kind of Object.keys(R.ENDINGS) as R.Ending[]) {
+    const { b, frames, at } = ending(kind)
+    assert.ok(at > 0, `${kind} never began`)
+    const before = frames[at - 1]
+    assert.ok(Object.values(before.worlds).filter(h => h.pop).length >= b.base.size / 2, `${kind} began early`)
+    assert.ok(frames[at].events.some(e => e.end && e.turn === at), `${kind} has no opening event`)
+  }
+})
+
+test('end game: the interloper fights everyone it reaches, razes colonies, never talks, and goes home in time', () => {
+  const { last } = ending('interloper', 'first light', 100)
+  const x = last.powers.find(p => p.role === 'interloper')!
+  assert.ok(x)
+  assert.ok(last.wars.filter(w => w.a === x.id || w.b === x.id).length >= 2)
+  assert.ok(Object.values(last.worlds).some(h => h.razed !== undefined))
+  assert.ok(!last.events.some(e => (e.kind === 'treaty' || e.kind === 'alliance') && e.powers.includes(x.id)), 'it made peace or an ally')
+  assert.ok(x.ended !== null && x.final, 'it never left')
+})
+
+test('end game: dead stars stay dead and closed', () => {
+  const { b, last } = ending('darkness', 'first light', 100)
+  const dark = Object.entries(last.worlds).filter(([, h]) => h.dark !== undefined)
+  assert.ok(dark.length >= 5, `${dark.length} dark`)
+  const now = H.sectorAt(b, last)
+  for (const [id, h] of dark) {
+    assert.equal(h.pop, 0)
+    assert.equal(b.cap(id, h), 0)
+    const w = now.world(id)!
+    assert.ok(w.closed && w.zone === 'R')
+  }
+})
+
+test('end game: the Long Night darkens every comm line, stops research and settlement, then lifts', () => {
+  const { b, frames, at, last } = ending('night', 'first light', 100)
+  const e = last.end!
+  assert.ok(e.over! > e.year)
+  for (const s of frames.filter(f => f.end && f.year > f.end.year && f.year < e.over!)) {
+    assert.equal(H.sectorAt(b, s).comms.length, 0)
+    assert.ok(!s.events.some(v => v.turn === s.turn && (v.kind === 'colony' && v.title.endsWith('settled'))), `settled in ${s.year}`)
+  }
+  assert.ok(last.events.some(v => v.title === 'Dawn after the Long Night'))
+  assert.ok(H.sectorAt(b, last).comms.length > 0)
+  assert.ok(at > 0)
+})
+
+test('end game: Ascension empties the most advanced power in three turns', () => {
+  const { frames, at, last } = ending('ascension')
+  const p = last.powers[last.end!.power!]
+  assert.ok(p.ended !== null && p.final)
+  assert.ok(p.ended! - frames[at].year <= 2 * H.YEARS)
+  assert.ok(Object.values(last.worlds).filter(h => h.emptied !== undefined).length >= 3)
+  assert.equal(frames[at - 1].powers.filter(q => q.ended === null).sort((x, y) => y.tech - x.tech)[0].tech, frames[at - 1].powers[p.id].tech)
+})
+
+test('end game: precursor ruins are seeded, and wake as a tech level 15 power holding them', () => {
+  const { b, frames, at } = ending('precursors')
+  const ruins = [...b.base.keys()].filter(id => b.luck.get(id)!.site === 'ruins')
+  assert.ok(ruins.length >= 4)
+  const s = frames[at], p = s.powers.find(x => x.role === 'precursor')!
+  assert.equal(p.tech, 15)
+  assert.ok(ruins.filter(id => s.worlds[id]?.owner === p.id).length >= ruins.length - 1)
+})
+
+test('end game: the great filter speeds research, and a power at tech level 15 can burn', () => {
+  const { last } = ending('filter', 'first light', 120)
+  assert.ok(last.events.some(e => e.title === 'The great filter'))
+  const burnt = last.events.filter(e => e.title.endsWith('passes the filter'))
+  assert.ok(burnt.length >= 1)
+  for (const e of burnt) for (const id of e.worlds) assert.ok(last.worlds[id].pop === 0 || last.worlds[id].burnt === undefined || last.year - last.worlds[id].burnt! >= 100)
 })

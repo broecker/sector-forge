@@ -4,7 +4,7 @@ import * as Hist from './history.ts'
 import * as T from './tables.ts'
 import { Lab, type Result } from './lab.ts'
 import { rulebook } from './rulebook.ts'
-import { FORMS, NUMBERS, TABLES, signed, type NumberKey, type TableKey, type Tweaks } from './rules.ts'
+import { ENDINGS, FORMS, NUMBERS, TABLES, signed, type Ending, type NumberKey, type TableKey, type Tweaks } from './rules.ts'
 import { brief, campaignText, moments, type Brief, type Moment, type Note } from './campaign.ts'
 import { ALL, GROUPS, groupOf, svg, type Group } from './news.ts'
 import { realms, type Realm, type Wilds } from './territory.ts'
@@ -384,6 +384,18 @@ const firstOf = (s: Hist.HState) => { let i = s.events.length; while (i && s.eve
 
 function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt?: number, c?: boolean) => void, onRoute: boolean, then?: Hist.HState) {
   const h = then?.worlds[w.id], power = then && h && h.pop && h.owner >= 0 ? then.powers[h.owner] : undefined
+  if (then && h?.dark !== undefined) {
+    // A dead star: a black disc in a red ring.
+    ctx.beginPath()
+    ctx.arc(x, y, Math.max(1.8, R * 0.14), 0, 7)
+    ctx.fillStyle = ink.ink
+    ctx.fill()
+    ctx.strokeStyle = ink.red
+    ctx.lineWidth = Math.max(0.8, R * 0.04)
+    ctx.stroke()
+    if (R >= 24) { font(R * 0.26, 500); ctx.fillStyle = ink.soft; ctx.fillText(w.name, x, y + R * 0.42, R * 1.45) }
+    return
+  }
   if (then && !w.population) {
     // Nobody lives here: a faint ring, or just a speck if nobody has even looked.
     const charted = !!h?.known.length
@@ -506,7 +518,7 @@ function worldPanel() {
   const fresh = local.filter(e => e.turn === then!.turn), latest = fresh.reduce<Hist.HEvent | undefined>((a, e) => !a || e.weight > a.weight ? e : a, undefined)
   const headline = latest ? `<p class="headline">${svg(groupOf(latest.kind))}<button data-here>${latest.title}${fresh.length > 1 ? `, and ${plural(fresh.length - 1, 'more')}` : ''} ↓</button></p>` : ''
   const flag = h?.pop && h.owner >= 0 ? then!.powers[h.owner] : undefined
-  const standing = !then ? '' : `<p>${flag ? `${swatch(flag)} ${flag.capital === w.id ? 'Capital of the ' : ''}${flag.name}` : h?.band !== undefined ? `Held by the ${then!.bands[h.band].name}` : h?.border !== undefined ? `Borderland since ${h.border}: nobody governs here` : h?.pop ? (h.native ? 'Free natives' : 'Non-aligned') : h?.known.length ? 'Charted, but nobody lives here' : 'Uncharted: nobody has been here yet'}</p>`
+  const standing = !then ? '' : `<p>${flag ? `${swatch(flag)} ${flag.capital === w.id ? 'Capital of the ' : ''}${flag.name}` : h?.band !== undefined ? `Held by the ${then!.bands[h.band].name}` : h?.border !== undefined ? `Borderland since ${h.border}: nobody governs here` : h?.pop ? (h.native ? 'Free natives' : 'Non-aligned') : h?.dark !== undefined ? `Its star went out in ${h.dark}. Nothing lives here, and nothing will.` : h?.burnt !== undefined ? `Burnt by the great filter in ${h.burnt}` : h?.razed !== undefined ? `Razed in ${h.razed}: nobody is left` : h?.emptied !== undefined ? `Emptied by an Ascension in ${h.emptied}. The cities still stand.` : h?.known.length ? 'Charted, but nobody lives here' : 'Uncharted: nobody has been here yet'}</p>`
   el.innerHTML = `<div class="row" style="justify-content:space-between"><h2>${w.name}</h2><span class="soft">${w.hex}</span></div>${standing}
     ${headline}<p class="uwp">${w.uwp}</p><div>${zone}${codes}</div>
     <dl>${row('Starport', `${w.starport}: ${T.STARPORTS[w.starport]}`)}
@@ -581,7 +593,7 @@ function lawless(s: Hist.HState): string {
 /** Good years to start, read from the whole history. Worked out in the background, a slice at a time, without touching the timeline. */
 let scan: { key: string; s: Hist.HState; list: Moment[] | null } | null = null
 let yearsOpen = true
-const TAG_GROUP: Record<string, Group> = { 'eve of war': 'war', upheaval: 'upheaval', find: 'finds', contact: 'diplomacy', peace: 'diplomacy', politics: 'upheaval', lawless: 'trouble', trouble: 'trouble' }
+const TAG_GROUP: Record<string, Group> = { end: 'trouble', 'eve of the end': 'trouble', 'eve of war': 'war', upheaval: 'upheaval', find: 'finds', contact: 'diplomacy', peace: 'diplomacy', politics: 'upheaval', lawless: 'trouble', trouble: 'trouble' }
 function readAhead() {
   const mine = scan = { key: boardKey, s: frames[frames.length - 1], list: null as Moment[] | null }
   const slice = () => {
@@ -707,6 +719,9 @@ function setupFields() {
   $('npowers').innerHTML = Array.from({ length: 6 }, (_, i) => `<option value="${i + 1}"${i + 1 > most ? ' disabled' : ''}>${i + 1}</option>`).join('')
   $<HTMLSelectElement>('npowers').value = String(state.history.powers)
   $('zones').parentElement!.hidden = state.mode === 'history'
+  const ends = state.history.endgame ?? []
+  $('endgame').hidden = state.mode !== 'history'
+  $('endgame').innerHTML = `<legend>End game</legend><p class="soft">Once half the worlds are settled, one of the ticked endings may begin: 2D6 each turn, 10+, and the dice pick which. The Rules tab explains each.</p>${(Object.keys(ENDINGS) as Ending[]).map(k => `<label class="check"><input type="checkbox" data-end="${k}"${ends.includes(k) ? ' checked' : ''}>${ENDINGS[k].name}</label>`).join('')}`
   for (const id of ['rerun', 'cbrief2']) $(id).hidden = state.mode !== 'history'
 }
 
@@ -768,12 +783,12 @@ function markdown(text: string): string {
 }
 
 let trial: { key: string; labs: Lab[]; n: number; results: Result[] | null } | null = null
-const trialKey = () => JSON.stringify([tweaks(), state.history.powers, state.config.density, state.config.size, state.config.layout ?? 'even'])
+const trialKey = () => JSON.stringify([tweaks(), state.history.powers, state.config.density, state.config.size, state.config.layout ?? 'even', state.history.endgame ?? []])
 
 /** Play the same maps by the standard rules and by the changed ones, one history at a time so that the page stays alive. */
 function runTrial(n: number) {
   const sets = changed().length ? [{}, tweaks()] : [{}]
-  const mine = trial = { key: trialKey(), labs: sets.map(t => new Lab({ density: state.config.density, size: state.config.size, powers: state.history.powers, layout: state.config.layout }, { ...t })), n, results: null as Result[] | null }
+  const mine = trial = { key: trialKey(), labs: sets.map(t => new Lab({ density: state.config.density, size: state.config.size, powers: state.history.powers, layout: state.config.layout, endgame: state.history.endgame }, { ...t })), n, results: null as Result[] | null }
   const next = () => {
     if (trial !== mine) return
     const lab = mine.labs.find(l => l.done < n)
@@ -854,13 +869,13 @@ function select(id: C.WorldId, centre: boolean) {
 function rebuild() {
   if (JSON.stringify(stars.config) !== JSON.stringify(state.config)) stars = C.Sector.generate(state.config)
   playing = false
-  const { powers, run, turn, tweaks } = state.history
-  const key = JSON.stringify([state.config, powers, run, tweaks ?? {}])
+  const { powers, run, turn, tweaks, endgame } = state.history
+  const key = JSON.stringify([state.config, powers, run, tweaks ?? {}, endgame ?? []])
   if (state.mode === 'history' && key !== boardKey) {
     boardKey = key
     told = null
     try {
-      board = new Hist.Board(stars, { powers, run, ...(tweaks && Object.keys(tweaks).length ? { tweaks } : {}) })
+      board = new Hist.Board(stars, { powers, run, ...(tweaks && Object.keys(tweaks).length ? { tweaks } : {}), ...(endgame?.length ? { endgame } : {}) })
       frames = [Hist.begin(board)]
     } catch (e) {
       state.mode = 'book'
@@ -1136,6 +1151,10 @@ function listen() {
     }
     else if (t.id === 'avoid') { state.avoidRed = t.checked; refresh() }
     else if (t.id === 'needfuel') { state.needFuel = t.checked; refresh() }
+    else if (t.dataset.end) {
+      const k = t.dataset.end as Ending
+      change(s => { const now = (s.history.endgame ?? []).filter(x => x !== k).concat(t.checked ? [k] : []), { endgame: _, ...rest } = s.history; s.history = now.length ? { ...rest, endgame: (Object.keys(ENDINGS) as Ending[]).filter(x => now.includes(x)) } : rest }, `${ENDINGS[k].name} ${t.checked ? 'may now end the history' : 'is off'}`)
+    }
     else if (t.id === 'layout') change(s => { const { layout: _, ...rest } = s.config; s.config = t.value === 'clustered' ? { ...rest, layout: 'clustered' } : rest; s.history.turn = 0 }, t.value === 'clustered' ? 'The stars now gather in clusters' : 'The stars are now spread evenly, as in the book')
     else if (t.id === 'density') change(s => { s.config = { ...s.config, density: t.value as C.Density }; s.history.turn = 0 }, `Density is now ${t.value}`)
     else if (t.id === 'zones') change(s => { s.config = { ...s.config, rules: { zones: t.value as C.Rules['zones'] } } }, 'Travel zones changed')

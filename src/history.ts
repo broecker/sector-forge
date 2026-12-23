@@ -5,7 +5,7 @@
 import * as C from './core.ts'
 import * as R from './rules.ts'
 import type { Dice, Sector, Uwp, World, WorldId, Zone } from './core.ts'
-import type { Action, TableKey, Trait, Tweaks } from './rules.ts'
+import type { Action, Ending, TableKey, Trait, Tweaks } from './rules.ts'
 import { TRADE_CODES } from './tables.ts'
 
 export const YEARS = 5 // per turn
@@ -57,6 +57,10 @@ export interface HWorld {
   why?: string
   /** Growth marks toward the next population code, 0 to 9. Each is a tenth of a code, so they also set the population multiplier. */
   marks?: number
+  /** End game: the year its star went out. Nothing lives there again. */
+  dark?: number
+  /** End game: the year it was razed by the interloper, emptied by an Ascension, or burnt by the great filter. */
+  razed?: number; emptied?: number; burnt?: number
 }
 
 /** A pirate band. It lives in the borderlands and is no power: no income, no diplomacy, only strength. */
@@ -88,6 +92,10 @@ export interface Power {
   capital: WorldId
   /** The edge it came in over. Powers born on the map have none. */
   from?: Edge
+  /** End game powers: the interloper from beyond the map, or the precursors woken in their ruins. */
+  role?: 'interloper' | 'precursor'
+  /** Gone for good: it destroyed itself, ascended or withdrew, and will not come back over its edge. */
+  final?: true
   gov: number
   /** Law level at home, rolled once: 2D6-7 + government code, 1 to 10. Its worlds follow it. */
   law: number
@@ -145,6 +153,8 @@ export interface HEvent {
   powers: number[]
   /** The roll that decided it, such as "Battle 8+2 = 10". */
   roll?: string
+  /** The start of the end game. */
+  end?: true
   battle?: { attacker: number; defender: number; attackers: number; defenders: number; attackerLoss: number; defenderLoss: number; result: 'captured' | 'repulsed' | 'indecisive'; /** Population the world lost. */ ruin: number }
 }
 
@@ -157,6 +167,8 @@ export interface HState {
   wars: War[]
   bands: Band[]
   events: HEvent[]
+  /** The end game, once it has begun: which ending, since when, the power it is about, and when it is over. */
+  end?: { kind: Ending; year: number; power?: number; over?: number }
 }
 
 export interface HistoryConfig {
@@ -166,6 +178,8 @@ export interface HistoryConfig {
   run: number
   /** Rule changes under test. */
   tweaks?: Tweaks
+  /** End games that may happen once half the worlds are settled. One of them, at random. */
+  endgame?: Ending[]
 }
 
 // ---------- the board: everything about the map that history cannot change ----------
@@ -206,6 +220,12 @@ export class Board {
       const site: Site = find === 12 ? 'lode' : find > 2 ? '' : odd <= 2 ? 'ruins' : odd <= 4 ? 'hazard' : odd === 6 && fitForNatives(w) ? 'natives' : 'derelict'
       this.luck.set(w.id, { port: d.d6(2) - 7, gov: d.d6(2) - 7, law: d.d6(2) - 7, tech: d.d6(), zone: d.d6(2), site })
     }
+    // With the precursors in play, the map holds at least one of their ruins for each subsector.
+    if (config.endgame?.includes('precursors')) {
+      const want = stars.shape.cols * stars.shape.rows, d = new D(`${this.seed}|precursors`)
+      const pool = stars.worlds.filter(w => !this.luck.get(w.id)!.site).map(w => ({ w, at: d.next() })).sort((x, y) => x.at - y.at)
+      for (let n = stars.worlds.filter(w => this.luck.get(w.id)!.site === 'ruins').length, i = 0; n < want && i < pool.length; n++, i++) this.luck.get(pool[i].w.id)!.site = 'ruins'
+    }
   }
 
   num(key: R.NumberKey): number { return this.config.tweaks?.[key] ?? R.NUMBERS[key].value }
@@ -225,13 +245,14 @@ export class Board {
 
   /** Where a world's limit starts: the population the book's dice gave it, 6 for a rich strike, or what history set for a capital or natives. */
   start(id: WorldId, h?: HWorld): number {
+    if (h?.dark !== undefined) return 0
     return Math.min(TOP_POP, h?.cap ?? Math.max(this.base.get(id)!.population, this.luck.get(id)!.site === 'lode' ? 6 : 0))
   }
 
   /** Highest population code it can have now: its start, moved by war, migration and rebuilding, from 1 to 9. */
   cap(id: WorldId, h?: HWorld): number {
     const n = this.start(id, h)
-    return h?.shift ? clamp(n + h.shift, 1, TOP_POP) : n
+    return h?.shift && n ? clamp(n + h.shift, 1, TOP_POP) : n
   }
 }
 
@@ -327,7 +348,7 @@ export function worldAt(b: Board, s: HState, id: WorldId): World {
   return {
     ...book, ...u, uwp: C.formatUwp(u), popModifier: population ? multiplier(h?.marks ?? 0) : 0,
     naval: !!h?.naval, scout: !!h?.scout, pirate: !!h?.pirate, base: h ? C.baseCode(h.naval, h.scout, h.pirate) : '',
-    trade: C.tradeCodes(u), zone: zone.zone, hazards: zone.why, ...(h && ((h.quarantine ?? 0) > s.year || h.border !== undefined) ? { closed: true } : {}), allegiance: p?.code ?? (h?.native ? 'Al' : 'Na'), ...(h?.native ? { natives: h.native } : {}),
+    trade: C.tradeCodes(u), zone: zone.zone, hazards: zone.why, ...(h && ((h.quarantine ?? 0) > s.year || h.border !== undefined || h.dark !== undefined) ? { closed: true } : {}), allegiance: p?.code ?? (h?.native ? 'Al' : 'Na'), ...(h?.native ? { natives: h.native } : {}),
   }
 }
 
@@ -361,6 +382,8 @@ export function lawOf(p: Power, pop: number, capital: boolean, border: boolean, 
  * Amber: a power's frontier worlds. Its other worlds have no zone. The reasons list any lasting dangers either way.
  */
 function zoneOf(b: Board, s: HState, id: WorldId, h: HWorld, u: Uwp): { zone: Zone; why: string[] } {
+  if (h.dark !== undefined) return { zone: 'R', why: [`its star went out in ${h.dark}`] }
+  if (h.burnt !== undefined && (h.quarantine ?? 0) > s.year) return { zone: 'R', why: [`burnt by the great filter in ${h.burnt}`] }
   if (h.quarantine && h.quarantine > s.year) return { zone: 'R', why: [`quarantined until ${h.quarantine}`] }
   if (!u.population) return { zone: '', why: [] }
   if (h.band !== undefined) return { zone: 'R', why: [`held by the ${s.bands[h.band].name}`] }
@@ -394,8 +417,12 @@ export function commsOpen(s: HState, x: WorldId, y: WorldId): boolean {
 }
 
 /** The whole map as it stands, for drawing, listing and route finding. */
-export const sectorAt = (b: Board, s: HState): Sector =>
-  b.stars.withWorlds(w => worldAt(b, s, w.id), (x, y) => lanesOpen(s, x.id, y.id), (x, y) => commsOpen(s, x.id, y.id))
+/** The Long Night is on: every comm line is dark. */
+export const longNight = (s: HState) => s.end?.kind === 'night' && (s.end.over ?? Infinity) > s.year
+export const sectorAt = (b: Board, s: HState): Sector => {
+  const night = longNight(s)
+  return b.stars.withWorlds(w => worldAt(b, s, w.id), (x, y) => lanesOpen(s, x.id, y.id), (x, y) => !night && commsOpen(s, x.id, y.id))
+}
 
 /** Worlds joined to `from` by comm lines, through any world the lines reach. */
 export function network(comms: C.Route[], from: WorldId): Set<WorldId> {
@@ -537,6 +564,7 @@ export function step(b: Board, old: HState): HState {
     wars: old.wars.map(w => ({ ...w })),
     bands: old.bands.map(x => ({ ...x })),
     events: [...old.events],
+    ...(old.end ? { end: { ...old.end } } : {}),
   }
   new Turn(b, s, old.year, old).run()
   return s
@@ -593,13 +621,14 @@ class Turn {
   run() {
     const { s, d } = this
     const order = living(s).map(p => ({ p, at: d.d6() + d.next() })).sort((x, y) => y.at - x.at).map(x => x.p)
-    for (const p of order) if (p.ended === null) this.turnOf(p)
-    this.comms = sectorAt(this.b, s).comms
+    for (const p of order) if (p.ended === null && !(s.end?.kind === 'ascension' && s.end.power === p.id)) this.turnOf(p) // a power that is ascending does nothing else
+    this.comms = sectorAt(this.b, s).comms // in the Long Night every comm line is dark
     this.relations()
     for (const war of s.wars) if (war.ended === null) { this.peace(war); if (war.ended === null) this.attrition(war) }
     for (const x of bandsOf(s)) this.band(x)
     for (const p of living(s)) this.unrest(p)
     for (const p of living(s)) this.migrate(p)
+    this.endgame()
     if (s.turn >= 6) this.event()
     this.upkeep()
     const first = s.events.length
@@ -614,9 +643,9 @@ class Turn {
 
   private turnOf(p: Power) {
     p.income = incomeOf(this.b, this.s, p)
-    p.treasury += p.income
+    p.treasury += this.night() ? Math.ceil(p.income / 2) : p.income
     this.grow(p)
-    let attacks = this.b.num('attacks')
+    let attacks = this.b.num('attacks') + (p.role ? 1 : 0)
     // If a band has just raided it, the first action is to go after them.
     const pest = bandsOf(this.s).find(x => x.raided?.power === p.id && x.raided.turn >= this.s.turn - 1)
     const hunted = pest !== undefined && this.hunt(p, pest)
@@ -705,7 +734,7 @@ class Turn {
     r.contact = this.s.year
     r.tension = p.traits.war + q.traits.war > 0 ? 3 : 2
     this.say('contact', 4, `First contact: ${p.name} and ${q.name}`,
-      `A ${p.short} ship picks up traffic at ${this.name(at)}, and it isn't their own. The ${p.name} and the ${q.name} learn that they share these stars.`, [at], [a, o], { fix: y => { r.contact = y } })
+      `${/^[AEIOU]/.test(p.short) ? "An" : "A"} ${p.short} ship picks up traffic at ${this.name(at)}, and it isn't their own. The ${p.name} and the ${q.name} learn that they share these stars.`, [at], [a, o], { fix: y => { r.contact = y } })
   }
 
   /** Worlds a power could settle now, best first: highest population limit, rich strikes +3, ruins +2, minus the distance. */
@@ -725,7 +754,7 @@ class Turn {
   }
 
   private settle(p: Power): boolean {
-    const { s, b, d } = this, cost = b.num('settleCost'), target = this.sites(p)[0]
+    const { s, b, d } = this, cost = b.num('settleCost'), target = this.night() || p.role === 'interloper' ? undefined : this.sites(p)[0]
     if (!target || p.treasury < cost) return false
     p.treasury -= cost
     const { id, from } = target, w = b.base.get(id)!, h = this.w(id), cap = b.cap(id, h)
@@ -752,13 +781,13 @@ class Turn {
 
   private research(p: Power): boolean {
     const { s } = this
-    if (p.treasury < 3 || p.tech >= 15) return false
+    if (p.treasury < 3 || p.tech >= 15 || this.night()) return false
     p.treasury -= 3
     // Neighbours, war and resources drive invention.
     const known = living(s).filter(q => q !== p && relation(s, p.id, q.id)?.contact != null), mine = this.owned[p.id], b = this.b
     const rich = mine.some(id => b.luck.get(id)!.site === 'lode' || (s.worlds[id].pop >= 7 && INDUSTRIAL.includes(b.base.get(id)!.atmosphere)))
     const r = this.roll('research', known.length ? 1 : 0, known.some(q => q.tech > p.tech) ? 1 : 0, this.enemies(p).length ? 1 : 0, rich ? 1 : 0,
-      mine.some(id => b.luck.get(id)!.site === 'ruins') ? 1 : 0, mine.filter(id => s.worlds[id].pop >= 7).length >= 4 ? 1 : 0)
+      mine.some(id => b.luck.get(id)!.site === 'ruins') ? 1 : 0, mine.filter(id => s.worlds[id].pop >= 7).length >= 4 ? 1 : 0, s.end?.kind === 'filter' ? 1 : 0)
     this.learn(p, r.n, r.note)
     return true
   }
@@ -908,18 +937,26 @@ class Turn {
       for (const o of [id, ...swept]) this.take(o, p, q)
       h.wrecked = s.year + 10
       text += `The ${p.name} takes ${name}${capital ? `, the ${q.short} capital` : ''}${swept.length ? `, and ${list(swept.map(o => this.name(o)))} with it` : ''}.`
+      // The interloper keeps core worlds and razes the rest.
+      if (p.role === 'interloper') {
+        const gone = [id, ...swept].filter(o => s.worlds[o].pop < CAPITAL_POP)
+        for (const o of gone) this.raze(o, 'razed')
+        swept = swept.filter(o => !gone.includes(o))
+        if (gone.length) text += ` ${list(gone.map(o => this.name(o)))} ${gone.length === 1 ? 'is' : 'are'} razed: nobody is left.`
+      }
     } else {
       if (r.n < 2) war.score -= side
       text += r.n === 2 ? `Both sides claim ${name}. The ${q.name} still holds it.` : `The attack ${r.n ? 'fails' : 'ends in a rout'}, and the ${q.name} holds ${name}.`
     }
     text += ` Losses: ${lost} and ${killed}.`
     // What the fighting does to the people on the ground.
-    const ruin = this.roll('ruin', won ? 2 : 0, recent ? 1 : 0, naval ? -1 : 0), dead = this.hurt(id, ruin.n === 3 ? 2 : ruin.n ? 1 : 0, ruin.n >= 2 ? 1 : 0)
+    const razed = !h.pop
+    const ruin = razed ? { n: 0, note: '' } : this.roll('ruin', won ? 2 : 0, recent ? 1 : 0, naval ? -1 : 0), dead = this.hurt(id, ruin.n === 3 ? 2 : ruin.n ? 1 : 0, ruin.n >= 2 ? 1 : 0)
     for (const o of swept) this.hurt(o, 1, 0)
-    if (ruin.n >= 2) text += ` Whole districts of ${name} are gone.`
+    if (razed) { /* nothing left to count */ } else if (ruin.n >= 2) text += ` Whole districts of ${name} are gone.`
     else if (dead) text += ` ${name} counts its dead.`
     this.say('battle', capital ? 4 : attackers + defenders >= 12 || (won && h.pop >= 7) ? 3 : 2, `${ordinal(h.battles)} ${capital ? 'Siege' : 'Battle'} of ${name}`.trim(), text, [id, ...swept], [p.id, q.id], {
-      roll: `${r.note} · ${ruin.note}`, battle: { attacker: p.id, defender: q.id, attackers, defenders, attackerLoss: lost, defenderLoss: killed, result: won ? 'captured' : r.n === 2 ? 'indecisive' : 'repulsed', ruin: dead },
+      roll: ruin.note ? `${r.note} · ${ruin.note}` : r.note, battle: { attacker: p.id, defender: q.id, attackers, defenders, attackerLoss: lost, defenderLoss: killed, result: won ? 'captured' : r.n === 2 ? 'indecisive' : 'repulsed', ruin: dead },
     })
     this.sort()
     if (won) this.checkFall(q, p)
@@ -965,7 +1002,11 @@ class Turn {
 
   private peace(war: War) {
     const { s, b, d } = this, p = s.powers[war.a], q = s.powers[war.b], turns = Math.floor((s.year - war.started) / YEARS)
-    const r = this.roll('peace', turns, Math.abs(war.score) >= 4 ? 1 : 0, !p.fleet || !q.fleet ? 2 : 0, -Math.max(0, p.traits.war + q.traits.war))
+    if (p.role === 'interloper' || q.role === 'interloper') return // it never makes peace
+    // Two powers that both face a greater enemy settle their own war more easily.
+    const threat = (x: Power) => this.enemies(x).some(e => e.role)
+    const r = this.roll('peace', turns, Math.abs(war.score) >= 4 ? 1 : 0, !p.fleet || !q.fleet ? 2 : 0, -Math.max(0, p.traits.war + q.traits.war),
+      p.role || q.role ? -2 : 0, threat(p) && threat(q) && !p.role && !q.role ? 2 : 0)
     if (!r.n) return
     const [win, lose] = war.score >= 0 ? [p, q] : [q, p], margin = Math.abs(war.score)
     const ceded = margin < 3 ? [] : this.owned[lose.id].filter(id => id !== lose.capital && b.near(id, 2).some(o => s.worlds[o.id]?.pop && s.worlds[o.id].owner === win.id))
@@ -1127,7 +1168,7 @@ class Turn {
     const { s, b, d } = this, powers = living(s)
     // Word gets round: two powers that have both known a third for 20 years hear of each other, or for 10 if comm lines join their capitals.
     for (const p of powers) for (const q of powers) {
-      if (p.id >= q.id || relation(s, p.id, q.id)?.contact != null) continue
+      if (p.id >= q.id || relation(s, p.id, q.id)?.contact != null || p.role === 'interloper' || q.role === 'interloper') continue
       const wait = network(this.comms, p.capital).has(q.capital) ? 10 : 20
       const old = (x: Power, y: Power) => s.year - (relation(s, x.id, y.id)?.contact ?? Infinity) >= wait
       const via = powers.find(x => x !== p && x !== q && old(p, x) && old(q, x))
@@ -1139,12 +1180,14 @@ class Turn {
     for (const p of powers) for (const q of powers) {
       if (p.id >= q.id) continue
       const r = relation(s, p.id, q.id)
-      if (r?.contact == null || warBetween(s, p.id, q.id)) continue
+      if (r?.contact == null || warBetween(s, p.id, q.id) || p.role === 'interloper' || q.role === 'interloper') continue // the interloper never talks
       const border = new Set<WorldId>()
       for (const id of this.owned[p.id]) for (const o of b.near(id, 2)) if (s.worlds[o.id]?.pop && s.worlds[o.id].owner === q.id) { border.add(id); border.add(o.id) }
-      const common = this.enemies(p).some(e => this.enemies(q).includes(e))
+      const common = this.enemies(p).some(e => this.enemies(q).includes(e)), hostile = (x: Power) => this.enemies(x).some(e => e.role === 'interloper')
+      // A greater enemy draws powers together. A neighbour it spares sees its chance.
       const roll = this.roll('relations', p.traits.war + q.traits.war, !border.size ? -3 : border.size >= 10 ? 2 : border.size >= 5 ? 1 : 0,
-        Math.max(p.traits.trade, q.traits.trade) >= 1 ? -1 : 0, r.allied !== null ? -2 : 0, common ? -3 : 0)
+        Math.max(p.traits.trade, q.traits.trade) >= 1 ? -1 : 0, r.allied !== null ? -2 : 0, common ? -3 : 0,
+        hostile(p) && hostile(q) ? -2 : 0, border.size && hostile(p) !== hostile(q) ? 2 : 0)
       if (roll.n < 0) {
         if (r.tension) r.tension--
         else if (r.allied === null) {
@@ -1329,7 +1372,7 @@ class Turn {
       // Free worlds grow too, slower, with nobody investing in them.
       if (h.pop && h.owner < 0 && !h.native && h.border === undefined && canGrow(b, id, h)) this.addMarks(id, R.lookup('growth', d.d6(2) + environment(b.base.get(id)!) - 2).n)
     }
-    for (const p of s.powers) if (p.ended !== null && p.from && s.year - p.ended >= 40 && living(s).length < b.most && d.d6() === 6) this.comeBack(p)
+    for (const p of s.powers) if (p.ended !== null && p.from && !p.role && !p.final && s.year - p.ended >= 40 && living(s).length < b.most && d.d6() === 6) this.comeBack(p)
     this.sort()
     for (const p of living(s)) {
       const mine = this.owned[p.id]
@@ -1372,6 +1415,227 @@ class Turn {
     for (const k of met) Object.assign(this.rel(p.id, k), { contact: s.year, tension: 2 })
     h.known.push(p.id)
     this.say('secession', 4, `The ${h.native} reach the stars`, `The first jump ships built on ${this.name(id)} leave orbit under the flag of the ${p.name}. ${met.length ? 'Their neighbours had not planned for that.' : h.known.length > 1 ? 'The strangers who first found them are long gone.' : 'Nobody outside has met them yet.'}`, [id], [p.id], { fix: y => { p.founded = y } })
+  }
+
+  // ---------- the end game ----------
+
+  /** The Long Night is falling, or has fallen and not yet lifted. */
+  private night() { return longNight(this.s) }
+
+  /** Once half the worlds are settled, one of the endings chosen at setup may begin. Once begun, it runs its course. */
+  private endgame() {
+    const { s, b, d } = this, list = b.config.endgame ?? []
+    if (!list.length) return
+    if (s.end) { this.carryOn(); return }
+    const settled = Object.values(s.worlds).filter(h => h.pop).length
+    if (settled < R.END_AT.share * b.base.size || d.d6(2) < R.END_AT.roll) return
+    const ready = list.filter(k => k !== 'precursors' || this.ruins().length)
+    if (!ready.length) return
+    const kind = d.pick(ready)
+    s.end = { kind, year: s.year }
+    ;({ interloper: () => this.interloper(), darkness: () => this.darken(1), filter: () => this.warn(), night: () => this.fall(), ascension: () => this.ascend(), precursors: () => this.wake() })[kind]()
+  }
+
+  private carryOn() {
+    const { s, d } = this, e = s.end!
+    if (e.kind === 'darkness') { const r = d.d6(); this.darken(r <= 3 ? 0 : r <= 5 ? 1 : 2) } // 1D6: 1–3 none, 4–5 one, 6 two
+    if (e.kind === 'filter') for (const p of living(s)) if (p.tech >= 15 && d.d6(2) >= 10) this.burn(p)
+    if (e.kind === 'night') {
+      if ((e.over ?? 0) > s.year) {
+        for (const p of living(s)) if (p.tech > 9 && d.d6() <= 2) {
+          p.tech--; p.marks = 0
+          this.say('tech', 2, `${p.short} slips to tech level ${p.tech}`, d.pick(['The last yard that could build a jump drive closes.', 'Spare parts are cannibalised from ships that will never fly again.', 'The engineers who understood the old drives are dying, and nobody replaces them.']), [p.capital], [p.id])
+        }
+      } else if (e.power === undefined) {
+        e.power = -1 // the dawn is told once
+        this.say('diplomacy', 4, 'Dawn after the Long Night', `After ${s.year - e.year} years the first ships come through on schedule again, and the comm lines wake one by one.`, [], living(s).map(p => p.id), { end: true })
+      }
+    }
+    if (e.kind === 'ascension' && e.power !== undefined && s.powers[e.power].ended === null) this.ascend()
+    const x = e.power !== undefined && e.power >= 0 ? s.powers[e.power] : undefined
+    if (x?.role && x.ended === null) this.press(x)
+  }
+
+  /** A greater enemy goes to war with every power within reach of its worlds, and grows stronger for a while. */
+  private press(x: Power) {
+    const { s, b } = this, e = s.end!, mine = this.owned[x.id]
+    const turns = (s.year - e.year) / YEARS
+    if (x.role === 'interloper') {
+      if (x.fleet < 40) x.fleet += 3
+      x.treasury += 6
+      if ((x.fleet < 3 && mine.length <= 2) || turns >= 30) {
+        // It leaves the way it came. What it held falls to nobody.
+        Object.assign(x, { ended: s.year, worlds: 0, fleet: 0, final: true })
+        for (const id of mine) this.lose(id)
+        for (const w of s.wars) if (w.ended === null && (w.a === x.id || w.b === x.id)) { w.ended = s.year; w.outcome = `The ${x.name} withdraws` }
+        e.over = s.year
+        this.say('fall', 4, `${x.name} withdraws`, `${turns >= 30 ? 'As suddenly as it came, ' : 'Bled white, '}its fleet turns for the ${x.from} edge. Nobody knows why, and nobody follows.`, mine, [x.id], { end: true })
+        this.sort()
+        return
+      }
+    } else if (turns <= 10 && x.fleet < 20) x.fleet += 1
+    if (x.role === 'precursor' && turns > 1) return // after waking, the precursors are a power like any other, if a hard one
+    const reach = new Set(mine.flatMap(id => b.near(id, jumpOf(x) + 1).map(o => o.id)))
+    for (const q of living(s)) {
+      if (q === x || warBetween(s, x.id, q.id) || ![...reach].some(id => s.worlds[id]?.pop && s.worlds[id].owner === q.id)) continue
+      Object.assign(this.rel(x.id, q.id), { contact: this.rel(x.id, q.id).contact ?? s.year, allied: null, truce: 0 })
+      this.startWar(x, q, null, x.role === 'interloper' ? 'nothing anyone could name' : 'the worlds the precursors call their own')
+    }
+  }
+
+  /** A world is left empty: everyone dead or gone. It keeps its charts, its scars and its limit. */
+  private raze(id: WorldId, mark: 'razed' | 'emptied' | 'burnt') {
+    const { s } = this, h = s.worlds[id]
+    if (h.band !== undefined && s.bands[h.band].base === id) s.bands[h.band].ended = s.year // a band without its base breaks up
+    s.worlds[id] = { ...unsettled(), known: h.known, battles: h.battles, ...(h.lastBattle !== undefined ? { lastBattle: h.lastBattle } : {}),
+      ...(h.cap !== undefined && !h.native ? { cap: h.cap } : {}), ...(h.shift ? { shift: h.shift } : {}), ...(h.dark !== undefined ? { dark: h.dark } : {}), [mark]: s.year }
+  }
+
+  /** A power whose capital is gone without a conqueror moves to its biggest world, or fades away with fewer than 3 left. */
+  private relocate(p: Power) {
+    const { s } = this
+    this.sort()
+    if (p.ended !== null || (s.worlds[p.capital]?.pop && s.worlds[p.capital].owner === p.id)) return
+    const left = this.owned[p.id]
+    if (left.length < 3) {
+      Object.assign(p, { ended: s.year, worlds: 0, fleet: 0 })
+      for (const id of left) Object.assign(s.worlds[id], { owner: INDEPENDENT, freed: s.year, gov: p.gov })
+      for (const w of s.wars) if (w.ended === null && (w.a === p.id || w.b === p.id)) { w.ended = s.year; w.outcome = `The ${p.name} is gone` }
+      this.say('fall', 4, `${p.name} is no more`, `With ${this.name(p.capital)} gone there is nothing left to govern.`, left, [p.id])
+      this.sort()
+      return
+    }
+    const seat = [...left].sort((x, y) => s.worlds[y].pop - s.worlds[x].pop || (x < y ? -1 : 1))[0], kept = seatNow(this.b, s, this.old, seat)
+    p.capital = seat
+    makeCapital(this.b, seat, s.worlds[seat])
+    s.worlds[seat].seat = kept
+    this.moved.add(p.id)
+    this.say('war', 3, `${p.short} government moves to ${this.name(seat)}`, `What is left of the ${p.name} is governed from there now.`, [seat], [p.id])
+  }
+
+  /** Stars go out at random. The first one is news across the map. */
+  private darken(n: number) {
+    const { s, b, d } = this, lit = [...b.base.keys()].filter(id => s.worlds[id]?.dark === undefined)
+    for (let i = 0; i < n && lit.length; i++) {
+      const id = lit.splice(Math.floor(d.next() * lit.length), 1)[0], h = this.w(id), first = !Object.values(s.worlds).some(x => x.dark !== undefined)
+      const owner = h.pop && h.owner >= 0 ? s.powers[h.owner] : undefined, people = h.pop
+      this.raze(id, 'razed')
+      const x = s.worlds[id]
+      delete x.razed
+      x.dark = s.year
+      x.known = []
+      this.say('disaster', first ? 4 : people >= 4 ? 3 : 2, first ? `The star of ${this.name(id)} goes out` : `${this.name(id)} goes dark`,
+        `${first ? 'Astronomers have no explanation, and soon there are more stars to explain. ' : ''}${people ? `${people >= 7 ? 'Billions' : people >= 4 ? 'Millions' : 'Thousands'} die in the cold${owner ? `, and the ${owner.name} loses a world` : ''}.` : 'Nobody lived there.'}`,
+        [id], owner ? [owner.id] : [], first ? { end: true } : {})
+      if (owner?.capital === id) this.relocate(owner)
+    }
+    this.sort()
+  }
+
+  /** The great filter, armed: a warning, and better research for everyone. */
+  private warn() {
+    this.say('tech', 4, 'The great filter', 'Physicists on a dozen worlds publish the same result in the same year: the next tech level opens a door that cannot be closed again. Research speeds up everywhere. Nobody stops.', [], living(this.s).map(p => p.id), { end: true })
+  }
+
+  /** A power at tech level 15 destroys itself, and everything within reach of the blast. */
+  private burn(p: Power) {
+    const { s, b, d } = this, radius = 2 + Math.floor(d.d6() / 3), centre = p.capital
+    const hit = [centre, ...b.near(centre, radius).map(o => o.id)].filter(id => s.worlds[id]?.pop)
+    const others = [...new Set(hit.map(id => s.worlds[id].owner).filter(o => o >= 0 && o !== p.id))]
+    for (const id of hit) { this.raze(id, 'burnt'); s.worlds[id].quarantine = s.year + 20 * YEARS }
+    this.sort()
+    Object.assign(p, { ended: s.year, worlds: 0, fleet: 0, final: true })
+    for (const id of this.owned[p.id]) this.lose(id)
+    for (const w of s.wars) if (w.ended === null && (w.a === p.id || w.b === p.id)) { w.ended = s.year; w.outcome = `The ${p.name} destroys itself` }
+    this.say('disaster', 4, `${p.name} passes the filter`, `In one night ${this.name(centre)} and ${hit.length - 1} ${hit.length === 2 ? 'world' : 'worlds'} within ${radius} parsecs of it go silent.${others.length ? ` The ${list(others.map(o => s.powers[o].name))} ${others.length === 1 ? 'loses' : 'lose'} worlds in the blast.` : ''} The rest of the ${p.short} worlds are on their own.`, hit, [p.id, ...others])
+    this.sort()
+    for (const o of others) this.relocate(s.powers[o])
+  }
+
+  /** The Long Night falls. */
+  private fall() {
+    const { s, d } = this
+    s.end!.over = s.year + (8 + d.d6(2)) * YEARS
+    this.say('disaster', 4, 'The Long Night falls', 'Jump drives start to fail, first on old ships, then on new ones. The comm lines go quiet. Nobody knows how long it will last.', [], living(s).map(p => p.id), { end: true })
+  }
+
+  /** The most advanced power leaves, half its worlds at a time, the capital last. */
+  private ascend() {
+    const { s } = this, e = s.end!
+    if (e.power === undefined) {
+      const p = living(s).filter(x => !x.role).sort((x, y) => y.tech - x.tech || this.owned[y.id].length - this.owned[x.id].length)[0]
+      if (!p) { e.over = s.year; return }
+      e.power = p.id
+      for (const w of s.wars) if (w.ended === null && (w.a === p.id || w.b === p.id)) { w.ended = s.year; w.outcome = `The ${p.name} has other things to think about` }
+      p.fleet = 0
+      this.say('tech', 4, `The ${p.short} ascend`, `The ${p.name} stops answering its envoys. Its ships no longer fight, and its people have started to leave for somewhere none of the charts show.`, [p.capital], [p.id], { end: true })
+    }
+    const p = s.powers[e.power], mine = this.owned[p.id].filter(id => id !== p.capital).sort((x, y) => s.worlds[x].pop - s.worlds[y].pop || (x < y ? -1 : 1))
+    const step = (s.year - e.year) / YEARS // half the other worlds, then the rest, then the capital
+    const go = step === 0 && mine.length > 1 ? mine.slice(0, Math.ceil(mine.length / 2)) : mine.length ? mine : [p.capital]
+    for (const id of go) this.raze(id, 'emptied')
+    if (go.includes(p.capital)) {
+      Object.assign(p, { ended: s.year, worlds: 0, final: true })
+      e.over = s.year
+      this.say('fall', 4, `The last of the ${p.short} are gone`, `${this.name(p.capital)} is empty, its lights still on. ${list(go.map(id => this.name(id)))} ${go.length === 1 ? 'waits' : 'wait'} for whoever comes next.`, go, [p.id])
+    } else this.say('colony', 3, `${go.length} ${p.short} ${go.length === 1 ? 'world empties' : 'worlds empty'}`, `${list(go.map(id => this.name(id)))} ${go.length === 1 ? 'stands' : 'stand'} empty. The cities are intact, and the ports still work.`, go, [p.id])
+    this.sort()
+  }
+
+  /** Ruins that can still wake. */
+  private ruins() { return [...this.b.base.keys()].filter(id => this.b.luck.get(id)!.site === 'ruins' && this.s.worlds[id]?.dark === undefined && !this.s.worlds[id]?.burnt) }
+
+  /** The precursors wake in all their ruins at once, and take back the worlds around them. */
+  private wake() {
+    const { s, b, d } = this, sites = this.ruins()
+    const seat = [...sites].sort((x, y) => sites.filter(o => distance(b.base.get(o)!, b.base.get(y)!) <= 4).length - sites.filter(o => distance(b.base.get(o)!, b.base.get(x)!) <= 4).length || (x < y ? -1 : 1))[0]
+    const short = d.pick(['Sleeper', 'Builder', 'Elder', 'Watcher', 'Firstborn', 'Keeper'])
+    const p = makePower(d, s, b.base.get(seat)!, s.year, short)
+    Object.assign(p, { role: 'precursor', tech: 15, treasury: 12, fleet: 6 + sites.length, marks: 0 })
+    s.powers.push(p)
+    this.owned.push([])
+    const claimed = new Set([...sites, ...sites.flatMap(id => b.near(id, 1).map(o => o.id))].filter(id => s.worlds[id]?.dark === undefined && b.cap(id, s.worlds[id]) >= 1))
+    const losers = new Set<number>()
+    for (const id of claimed) {
+      const h = this.w(id)
+      if (h.pop && h.owner >= 0 && s.powers[h.owner].ended === null) { losers.add(h.owner); if (s.powers[h.owner].capital === id) continue } // a capital is not given up without a fight
+      Object.assign(h, { owner: p.id, unrest: 0, naval: false, scout: false, pirate: false, settled: h.settled ?? s.year, pop: Math.max(h.pop, sites.includes(id) ? 5 : 3) })
+      for (const key of ['gov', 'taken', 'takenFrom', 'freed', 'band', 'border', 'depot', 'tl', 'native'] as const) delete h[key]
+      if (!h.known.includes(p.id)) h.known.push(p.id)
+    }
+    makeCapital(b, seat, s.worlds[seat])
+    this.sort()
+    s.end!.power = p.id
+    this.say('founding', 4, `The ${short}s wake`, `Every precursor ruin on the map lights up in the same hour. By morning the ${p.name} speaks from ${this.name(seat)}, and claims ${this.owned[p.id].length} worlds as its own.`, [seat, ...this.owned[p.id].filter(id => id !== seat)], [p.id, ...losers], { end: true })
+    for (const o of losers) {
+      const q = s.powers[o]
+      Object.assign(this.rel(p.id, o), { contact: s.year })
+      if (q.ended === null) { this.startWar(p, q, null, 'the worlds the precursors call their own'); this.relocate(q) }
+    }
+  }
+
+  /** The interloper lands on its edge with an overwhelming fleet. */
+  private interloper() {
+    const { s, b, d } = this, from = d.pick(Object.keys(EDGES) as Edge[])
+    const shore = [...b.base.values()].filter(w => depth(w, from, b.stars.shape) <= 1 && b.cap(w.id, s.worlds[w.id]) >= 3 && !s.worlds[w.id]?.native && !living(s).some(q => q.capital === w.id))
+    const w = shore.map(x => ({ x, n: (s.worlds[x.id]?.pop ?? 0) + d.next() * 3 })).sort((x, y) => x.n - y.n)[0]?.x
+    if (!w) { s.end!.over = s.year; return }
+    const taken = new Set(s.powers.map(x => x.short)), short = (() => { let n = C.rollName(d); while (taken.has(n)) n = C.rollName(d); return n })()
+    const best = living(s)
+    const p = makePower(d, s, w, s.year, short)
+    Object.assign(p, { from, role: 'interloper', tech: Math.min(15, Math.max(11, ...best.map(x => x.tech)) + 2), treasury: 20, fleet: Math.max(12, 2 * Math.max(0, ...best.map(x => x.fleet))), marks: 0 })
+    s.powers.push(p)
+    this.owned.push([])
+    const h = this.w(w.id), holder = h.pop && h.owner >= 0 ? h.owner : INDEPENDENT
+    Object.assign(h, { owner: p.id, settled: h.settled ?? s.year, unrest: 0, naval: false, scout: false, pirate: false })
+    for (const key of ['gov', 'taken', 'takenFrom', 'freed', 'band', 'border', 'depot', 'seat'] as const) delete h[key]
+    makeCapital(b, w.id, h)
+    if (!h.known.includes(p.id)) h.known.push(p.id)
+    this.sort()
+    s.end!.power = p.id
+    this.say('founding', 4, `${p.name} arrives`, `A war fleet bigger than any on the map comes in over the ${from} edge${holder >= 0 ? ` and takes ${w.name} from the ${s.powers[holder].name}` : ` and lands on ${w.name}`}. It answers no hails.`, [w.id], holder >= 0 ? [p.id, holder] : [p.id], { end: true })
+    if (holder >= 0) this.relocate(s.powers[holder])
+    this.press(p)
   }
 
   /** A power thrown off the map still has a homeland. It lands on the least populated world along its old edge. */

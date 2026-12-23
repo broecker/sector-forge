@@ -1,11 +1,11 @@
-// node src/lab-cli.ts [--n 100] [--powers 3] [--size 2x2] [--density standard] [--layout even|clustered] [growth=1 battle=1 ...]
+// node src/lab-cli.ts [--n 100] [--powers 3] [--size 2x2] [--density standard] [--layout even|clustered] [--endgame interloper,night,...] [growth=1 battle=1 ...]
 // A table's name adds a DM to it. A number's name replaces it. See NUMBERS and TABLES in rules.ts.
 import { parseArgs } from 'node:util'
 import { DENSITY_DM, LAYOUTS, SIZES, maxPowers, type Density, type Layout, type Size } from './core.ts'
 import { Lab, type Result } from './lab.ts'
-import { FORMS, NUMBERS, TABLES, type Tweaks } from './rules.ts'
+import { ENDINGS, FORMS, NUMBERS, TABLES, type Ending, type Tweaks } from './rules.ts'
 
-const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { n: { type: 'string', default: '100' }, powers: { type: 'string', default: '3' }, size: { type: 'string', default: '2x2' }, density: { type: 'string', default: 'standard' }, layout: { type: 'string', default: 'even' } } })
+const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { n: { type: 'string', default: '100' }, powers: { type: 'string', default: '3' }, size: { type: 'string', default: '2x2' }, density: { type: 'string', default: 'standard' }, layout: { type: 'string', default: 'even' }, endgame: { type: 'string', default: '' } } })
 const fail = (msg: string): never => { console.error(msg); process.exit(1) }
 const tweaks: Tweaks = {}
 for (const p of positionals) {
@@ -18,8 +18,10 @@ const n = Number(v.n)
 if (!SIZES.includes(v.size as Size)) fail(`Use --size ${SIZES.join(', ')}`)
 const size = v.size as Size, powers = Number(v.powers)
 if (!LAYOUTS.includes(v.layout as Layout)) fail('Use --layout even or clustered')
+const endgame = v.endgame.split(',').filter(Boolean) as Ending[]
+for (const k of endgame) if (!(k in ENDINGS)) fail(`Use --endgame with any of ${Object.keys(ENDINGS).join(', ')}`)
 if (!(n >= 1) || !(Number.isInteger(powers) && powers >= 1 && powers <= maxPowers(size)) || !(v.density in DENSITY_DM)) fail(`Use --n 100, --powers 1 to ${maxPowers(size)}, --density rift, sparse, standard or dense`)
-const run = (t: Tweaks) => { const lab = new Lab({ density: v.density as Density, size, powers, layout: v.layout as Layout }, t); while (lab.done < n) lab.next(); return lab.result() }
+const run = (t: Tweaks) => { const lab = new Lab({ density: v.density as Density, size, powers, layout: v.layout as Layout, endgame }, t); while (lab.done < n) lab.next(); return lab.result() }
 const results = positionals.length ? [run({}), run(tweaks)] : [run({})]
 const pct = (a: number[]) => a.map(x => `${Math.round(x * 100)}%`).join(' '), one = (x: number) => x.toFixed(1)
 const rows: [string, (r: Result) => string][] = [
