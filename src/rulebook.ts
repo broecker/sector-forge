@@ -2,7 +2,7 @@
 // Sector Forge rules, copyright 2026 Markus Broecker. See LICENSES/CC-BY-SA-4.0.txt.
 //
 // The rulebook, written around the tables the engine plays. `npm run rules` saves it as RULES.md; the page shows the same text.
-import { FORMS, NUMBERS, ODDS, POSTURES, TABLES, TRAIT_ACTION, signed, type Action, type NumberKey, type TableKey, type Trait } from './rules.ts'
+import { FORMS, NUMBERS, ODDS, POSTURES, SITE_SCORE, TABLES, TRAIT_ACTION, signed, type Action, type NumberKey, type TableKey, type Trait } from './rules.ts'
 
 const n = (key: NumberKey) => NUMBERS[key].value
 const range = (from: number, next: number | undefined, first: boolean) => next === undefined ? `${from}+` : first ? `${next - 1} or less` : next - 1 === from ? `${from}` : `${from}-${next - 1}`
@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.12, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.13, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -228,7 +228,16 @@ ${[0, 1, 2, 3, 4, 5].map(i => `| ${i + 1} | ${postures.map(p => ACTION[p.rows[i]
 "By trait" depends on its best DM: ${(Object.keys(TRAIT) as Trait[]).map(k => `${TRAIT[k]}, ${ACTION[TRAIT_ACTION[k]]}`).join('; ')}. On a tie take the first of these.
 
 - **Extra actions:** it buys one whenever it would have 5 RU left.
-- **Settle:** the highest limit, +3 for a rich strike, +2 for ruins, minus the distance.
+- **Settle:** the world with the highest score:
+
+| The world | Score |
+| --- | --- |
+${SITE_SCORE.map(x => `| ${x.text} | ${signed(x.score)} |`).join('\n')}
+
+A **strategic outpost** is a stepping stone, if the world has no liquid water or rich strike of its own but settling it brings into Jump range a charted, empty world that has, and that none of the power's worlds reaches yet, or a fuel stop: a world with a gas giant where none of the power's worlds within 2 parsecs has one.
+
+**Stepping stones** get a port built for through traffic: a Class C starport at least, and Class B once the world is a colony. This holds for players too. A Class B port makes the world a comm hub. The port is lost if the world becomes borderland.
+
 - **Talk:** a free world in range first, the biggest. Otherwise the power it has the most tension with.
 - **Attack:** the world they quarrel over, otherwise the biggest. It sends half its squadrons, or as many as it takes to match the defenders. It never attacks at worse than even odds, and goes for a capital only with twice the enemy's whole fleet, sending everything.
 - **Defend:** everything for a capital, half for a naval base or a disputed world, otherwise a third.

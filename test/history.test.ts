@@ -92,7 +92,10 @@ test('every moment is a legal, self-consistent sector', () => {
       s = H.step(b, s)
       for (const p of H.living(s)) assert.equal(s.worlds[p.capital].owner, p.id, `${p.name} holds its capital`)
       // A new capital is a core world. Later war damage or plague can still bring it lower.
-      for (const p of s.powers) if (p.ended === null && (p.founded === s.year - 5 || p.founded > s.year - 5)) assert.ok(s.worlds[p.capital].pop >= H.CAPITAL_POP, `${p.name} founded ${p.founded}`)
+      for (const p of s.powers) {
+        const h = s.worlds[p.capital]
+        if (p.ended === null && p.founded >= s.year - 5 && (h.lastBattle ?? -1) < p.founded && !h.quarantine) assert.ok(h.pop >= H.CAPITAL_POP, `${p.name} founded ${p.founded}`)
+      }
       for (const [id, h] of Object.entries(s.worlds)) {
         if (h.owner >= 0) assert.equal(s.powers[h.owner].ended, null)
         if (!h.pop) { assert.equal(h.owner, H.INDEPENDENT); continue }
@@ -224,6 +227,21 @@ test('comm lines join powers only after a treaty, and never in a war; out-of-tou
     }
   }
   assert.ok(cross > 5 && troubles > 20 && far > troubles / 2, `${cross} ${troubles} ${far}`)
+})
+
+test('powers nobody plays settle good worlds first, and stepping stones get a real port', () => {
+  let garden = 0, barren = 0, stones = 0
+  for (let i = 0; i < 8; i++) {
+    const b = board(`sites${i}`), s = run(b, 25), now = H.sectorAt(b, s)
+    for (const [id, h] of Object.entries(s.worlds)) {
+      if (!h.pop || h.owner < 0 || h.native || !h.settled || h.settled > 60) continue
+      const w = b.base.get(id)!
+      if (C.tradeCodes(w).includes('Ga')) garden++
+      if (w.atmosphere <= 1 || w.atmosphere >= 10) barren++
+      if (h.depot && h.border === undefined) { stones++; assert.ok('ABC'.includes(now.world(id)!.starport) || (h.wrecked ?? 0) > s.year, C.worldLine(now.world(id)!)) }
+    }
+  }
+  assert.ok(garden > 0 && stones > 3, `${garden} ${barren} ${stones}`)
 })
 
 test('war and plague cost people, workers move to the draws, and scarred worlds rebuild', () => {

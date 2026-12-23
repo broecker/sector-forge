@@ -139,6 +139,20 @@ export type NumberKey = keyof typeof NUMBERS
 /** Changes to the rules: a DM for a table, or a new value for a number. */
 export type Tweaks = Partial<Record<TableKey | NumberKey, number>>
 
+/** How a power that nobody plays ranks the worlds it could settle. The highest total wins. */
+export const SITE_SCORE: { key: string; score: number; text: string }[] = [
+  { key: 'garden', score: 4, text: 'Garden world (trade code Ga)' },
+  { key: 'lode', score: 3, text: 'Rich strike' },
+  { key: 'water', score: 2, text: 'Liquid water: water 1+ and atmosphere 2-9' },
+  { key: 'ruins', score: 2, text: 'Ruins' },
+  { key: 'strategic', score: 2, text: 'Strategic outpost (see below)' },
+  { key: 'fuel', score: 1, text: 'A planetoid belt or gas giant' },
+  { key: 'barren', score: -3, text: 'Atmosphere 0-1 or 10+, unless it is a strategic outpost' },
+  { key: 'distance', score: -1, text: 'Each parsec from the world it is settled from' },
+  { key: 'limit', score: 1, text: 'Every 3 points of its limit' },
+]
+export const siteScore = (key: string) => SITE_SCORE.find(x => x.key === key)!.score
+
 /** What a power that nobody plays does with each action: 1D6 under its situation. */
 export type Posture = 'expand' | 'full' | 'tense' | 'war'
 export const POSTURES: Record<Posture, { name: string; when: string; rows: (Action | 'trait')[] }> = {

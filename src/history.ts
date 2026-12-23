@@ -49,6 +49,8 @@ export interface HWorld {
   band?: number
   /** How far its limit has moved from where it started: up where people move to, down after war damage or emigration. */
   shift?: number
+  /** Settled as a stepping stone, with a port built for through traffic: Class C at least, Class B once it is a colony. */
+  depot?: boolean
 }
 
 /** A pirate band. It lives in the borderlands and is no power: no income, no diplomacy, only strength. */
@@ -268,6 +270,7 @@ function portOf(b: Board, s: HState, id: WorldId): C.Uwp['starport'] {
   const h = s.worlds[id], p = h.owner >= 0 ? s.powers[h.owner] : undefined
   let port = b.luck.get(id)!.port + h.pop
   if (p?.capital === id) port = Math.max(port + 3, 9)
+  if (h.depot) port = Math.max(port, h.pop >= 4 ? 9 : 7)
   if (h.naval) port = Math.max(port, 9)
   else if ((h.wrecked ?? 0) > s.year) port -= 2
   if (h.tl !== undefined && !p) port = h.known.length ? Math.min(port, 6) : 0 // what port there is, strangers built
@@ -664,12 +667,13 @@ class Turn {
   /** Worlds a power could settle now, best first: highest population limit, rich strikes +3, ruins +2, minus the distance. */
   private sites(p: Power): { id: WorldId; from: WorldId; n: number }[] {
     const { s, b } = this, jump = jumpOf(p), best = new Map<WorldId, { from: WorldId; n: number }>()
+    const reached = new Set(this.owned[p.id].flatMap(id => b.near(id, jump).map(o => o.id)))
     for (const from of this.owned[p.id]) {
       if (s.worlds[from].pop < 4 && from !== p.capital) continue
       for (const o of b.near(from, jump)) {
         const h = s.worlds[o.id]
         if (!h || h.pop || !h.known.includes(p.id) || (h.quarantine ?? 0) > s.year || b.cap(o.id, h) < 1) continue
-        const site = b.luck.get(o.id)!.site, n = b.cap(o.id, h) + (site === 'lode' ? 3 : site === 'ruins' ? 2 : 0) - o.d
+        const n = siteValue(b, s, p, o.id, reached) - o.d
         if (n > (best.get(o.id)?.n ?? -99)) best.set(o.id, { from, n })
       }
     }
@@ -687,14 +691,17 @@ class Turn {
       this.say('colony', 1, `${w.name} expedition fails`, d.pick(['The survivors ask to go home.', 'The second supply ship finds nobody to supply.', 'The money runs out before the air does.']), [id], [p.id], { roll: r.note })
       return true
     }
+    // A stepping stone gets a port fit for through traffic.
+    const stone = strategic(b, s, p, id, new Set(this.owned[p.id].flatMap(o => b.near(o, jumpOf(p)).map(n => n.id)))) === 'stepping stone'
     Object.assign(h, { owner: p.id, settled: s.year, unrest: 0, pop: Math.min(cap, r.n > 1 ? 4 : 3) })
+    if (stone) h.depot = true
     this.owned[p.id].push(id)
     const fix = (y: number) => { h.settled = y }
     if (rival && !warBetween(s, p.id, rival.owner)) {
       const q = s.powers[rival.owner]
       this.strain(p, q, 1, id)
       this.say('diplomacy', 2, `Quarrel over ${w.name}`, `The ${p.name} lands settlers on ${w.name}. The ${q.name} says the world was promised to its own people.`, [id], [p.id, q.id], { roll: r.note, fix })
-    } else this.say('colony', 1, `${w.name} settled`, `The ${p.name} founds ${h.pop > 3 ? 'a colony' : 'an outpost'}, supplied from ${this.name(from)}.`, [id], [p.id], { roll: r.note, fix })
+    } else this.say('colony', stone ? 2 : 1, `${w.name} settled`, `The ${p.name} founds ${h.pop > 3 ? 'a colony' : 'an outpost'}, supplied from ${this.name(from)}.${stone ? ' Its port is built for the traffic that will pass through it to the stars beyond.' : ''}`, [id], [p.id], { roll: r.note, fix })
     return true
   }
 
@@ -940,7 +947,7 @@ class Turn {
   private lose(id: WorldId) {
     const h = this.s.worlds[id]
     Object.assign(h, { owner: INDEPENDENT, border: this.s.year, unrest: 0, naval: false, scout: false, pirate: false, pop: h.pop >= 7 ? 6 : Math.min(h.pop, 3) })
-    for (const key of ['gov', 'taken', 'takenFrom', 'freed', 'band'] as const) delete h[key]
+    for (const key of ['gov', 'taken', 'takenFrom', 'freed', 'band', 'depot'] as const) delete h[key]
   }
 
   /** Worlds on the front: within 2 parsecs of an enemy world. Those fought over go first, then the smallest. */
@@ -1331,6 +1338,30 @@ class Turn {
       this.strain(p, s.powers[holder], 3, w.id)
     }
   }
+}
+
+/** A world worth reaching: liquid water, a garden or a rich strike. */
+const worthy = (b: Board, id: WorldId) => { const w = b.base.get(id)!; return (w.hydro >= 1 && w.atmosphere >= 2 && w.atmosphere <= 9) || b.luck.get(id)!.site === 'lode' }
+
+/**
+ * Why a world is a strategic outpost for a power. A stepping stone is not worth having for itself, but brings into Jump range a charted,
+ * empty world that is (liquid water or a rich strike) and that none of its worlds reaches yet. A fuel stop has a gas giant, and none of its worlds within 2 parsecs has one.
+ */
+export function strategic(b: Board, s: HState, p: Power, id: WorldId, reached: Set<WorldId>): 'stepping stone' | 'fuel stop' | null {
+  const jump = jumpOf(p), w = b.base.get(id)!
+  const open = (o: WorldId) => { const h = s.worlds[o]; return !!h && !h.pop && h.known.includes(p.id) && b.cap(o, h) >= 1 && worthy(b, o) }
+  if (!worthy(b, id) && b.near(id, jump).some(o => !reached.has(o.id) && open(o.id))) return 'stepping stone'
+  if (w.gasGiants && !b.near(id, 2).some(o => s.worlds[o.id]?.pop && s.worlds[o.id].owner === p.id && b.base.get(o.id)!.gasGiants)) return 'fuel stop'
+  return null
+}
+
+/** How much a power that nobody plays wants a world, before distance (see SITE_SCORE). `reached`: worlds already within Jump range of its own. */
+export function siteValue(b: Board, s: HState, p: Power, id: WorldId, reached: Set<WorldId>): number {
+  const w = b.base.get(id)!, site = b.luck.get(id)!.site, key = R.siteScore
+  const barren = w.atmosphere <= 1 || w.atmosphere >= 10, why = strategic(b, s, p, id, reached)
+  return (C.tradeCodes(w).includes('Ga') ? key('garden') : 0) + (site === 'lode' ? key('lode') : 0) + (site === 'ruins' ? key('ruins') : 0)
+    + (w.hydro >= 1 && w.atmosphere >= 2 && w.atmosphere <= 9 ? key('water') : 0) + (w.belts || w.gasGiants ? key('fuel') : 0)
+    + (why ? key('strategic') : barren ? key('barren') : 0) + Math.floor(b.cap(id, s.worlds[id]) / 3) * key('limit')
 }
 
 /** One step of growth: an outpost of a few people fills up to 3 (thousands), then each step is one population code, ten times as many people. */

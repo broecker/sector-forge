@@ -2,7 +2,7 @@
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.12, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.13, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -408,7 +408,24 @@ If it can't do what the table says, take the next one down, going back to the to
 "By trait" depends on its best DM: Explore, Survey; Trade, Talk; War, Build; Unity, Pacify. On a tie take the first of these.
 
 - **Extra actions:** it buys one whenever it would have 5 RU left.
-- **Settle:** the highest limit, +3 for a rich strike, +2 for ruins, minus the distance.
+- **Settle:** the world with the highest score:
+
+| The world | Score |
+| --- | --- |
+| Garden world (trade code Ga) | +4 |
+| Rich strike | +3 |
+| Liquid water: water 1+ and atmosphere 2-9 | +2 |
+| Ruins | +2 |
+| Strategic outpost (see below) | +2 |
+| A planetoid belt or gas giant | +1 |
+| Atmosphere 0-1 or 10+, unless it is a strategic outpost | −3 |
+| Each parsec from the world it is settled from | −1 |
+| Every 3 points of its limit | +1 |
+
+A **strategic outpost** is a stepping stone, if the world has no liquid water or rich strike of its own but settling it brings into Jump range a charted, empty world that has, and that none of the power's worlds reaches yet, or a fuel stop: a world with a gas giant where none of the power's worlds within 2 parsecs has one.
+
+**Stepping stones** get a port built for through traffic: a Class C starport at least, and Class B once the world is a colony. This holds for players too. A Class B port makes the world a comm hub. The port is lost if the world becomes borderland.
+
 - **Talk:** a free world in range first, the biggest. Otherwise the power it has the most tension with.
 - **Attack:** the world they quarrel over, otherwise the biggest. It sends half its squadrons, or as many as it takes to match the defenders. It never attacks at worse than even odds, and goes for a capital only with twice the enemy's whole fleet, sending everything.
 - **Defend:** everything for a capital, half for a naval base or a disputed world, otherwise a third.
