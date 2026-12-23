@@ -33,8 +33,8 @@ interface State {
   needFuel: boolean
   trade: 'off' | 'main' | 'all'
   comms: boolean
-  /** Population layer: people per hex as a heatmap, in place of the powers' colours. */
-  heat?: boolean
+  /** What the map shades: the powers (unset), people per hex as a heatmap, or each power's heartland and frontier. */
+  layer?: 'people' | 'frontier'
   full: boolean
   /** Map point at the centre of the view, in hex radii, and the hex radius in pixels. */
   view: { x: number; y: number; zoom: number } | null
@@ -165,7 +165,7 @@ function paint() {
     ctx.moveTo(cx + R, cy); ctx.lineTo(cx + a, cy + b); ctx.lineTo(cx - a, cy + b)
     ctx.lineTo(cx - R, cy); ctx.lineTo(cx - a, cy - b); ctx.lineTo(cx + a, cy - b); ctx.closePath()
   }
-  const then = past(), heat = !!state.heat
+  const then = past(), heat = state.layer === 'people', reach = state.layer === 'frontier' && !!then
   // The population layer replaces the powers' colours, and goes under everything.
   if (heat) {
     const steps: C.Hex[][] = Array.from({ length: HEAT_STEPS }, () => [])
@@ -191,7 +191,18 @@ function paint() {
       ctx.setLineDash([])
     }
     for (const realm of land) {
-      if (!heat) {
+      if (reach) {
+        // Heartland in grey, frontier in the Amber zones' colour, hatched so it doesn't rest on colour alone.
+        ctx.globalAlpha = 0.3
+        ctx.fillStyle = ink.soft
+        ctx.fill(realm.inner)
+        ctx.fillStyle = ink.amber
+        ctx.fill(realm.edge)
+        ctx.globalAlpha = 0.8
+        ctx.fillStyle = hatch(ink.amber, 1 / R)
+        ctx.fill(realm.edge)
+        ctx.globalAlpha = 1
+      } else if (!heat) {
         ctx.globalAlpha = realm.hatched ? 0.4 : 0.22
         ctx.fillStyle = realm.hatched ? hatch(tint(realm.colour), 1 / R) : tint(realm.colour)
         ctx.fill(realm.fill)
@@ -408,7 +419,7 @@ function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt
       ctx.moveTo(x, y - k); ctx.lineTo(x + k, y); ctx.lineTo(x, y + k); ctx.lineTo(x - k, y); ctx.closePath()
     } else ctx.arc(x, y, size, 0, 7)
     const airless = w.atmosphere <= 1 || (w.atmosphere >= 10 && w.atmosphere <= 12)
-    ctx.fillStyle = state.heat ? ink.bg : then ? (power ? tint(power.colour) : h?.band !== undefined ? ink.ink : ink.bg) : airless ? ink.bg : w.hydro ? ink.blue : ink.dry
+    ctx.fillStyle = state.layer === 'people' ? ink.bg : state.layer === 'frontier' && then ? (power && (power.capital === w.id || h!.pop >= 7) ? ink.ink : ink.bg) : then ? (power ? tint(power.colour) : h?.band !== undefined ? ink.ink : ink.bg) : airless ? ink.bg : w.hydro ? ink.blue : ink.dry
     ctx.fill()
     ctx.strokeStyle = ink.ink
     ctx.lineWidth = Math.max(0.8, R * 0.035)
@@ -654,8 +665,11 @@ function refresh() {
   ;({ log: logPanel, campaign: campaignPanel, world: worldPanel, find: findPanel, rules: rulesPanel, sector: sectorPanel })[state.tab]()
   $<HTMLSelectElement>('trade').value = state.trade
   $('comms').setAttribute('aria-pressed', String(state.comms))
-  $('heat').setAttribute('aria-pressed', String(!!state.heat))
-  $('legend').hidden = !state.heat
+  const layer = $<HTMLSelectElement>('layer'), byPower = state.mode === 'history'
+  layer.querySelector<HTMLOptionElement>('[value=frontier]')!.disabled = !byPower
+  layer.value = state.layer === 'frontier' && !byPower ? '' : state.layer ?? ''
+  $('legend').hidden = state.layer !== 'people'
+  $('reach').hidden = !(state.layer === 'frontier' && byPower)
   $<HTMLSelectElement>('marks').value = state.marks
   $('marks').hidden = state.mode !== 'history'
   timeline()
@@ -963,7 +977,7 @@ function listen() {
   on('fit', 'click', () => { fit(); refresh() })
   on('trade', 'change', e => { state.trade = e.target.value; refresh() })
   on('comms', 'click', () => { state.comms = !state.comms; refresh() })
-  on('heat', 'click', () => { state.heat = !state.heat; refresh() })
+  on('layer', 'change', e => { state.layer = e.target.value || undefined; refresh() })
   on('full', 'click', () => { state.full = !state.full; refresh() })
   $('toast').querySelector('button')!.addEventListener('click', () => {
     if (!undo) return
@@ -1093,6 +1107,10 @@ function start(saved: Partial<State>) {
     state = { ...state, ...old, config: { seed, size: C.SIZES.includes(size) ? size : '2x2', density: densities?.['0,0'] ?? density, rules } }
     state.history.powers = Math.max(1, Math.min(C.maxPowers(state.config.size), Math.round(Number(state.history.powers)) || 3))
     if (!TABS.includes(state.tab)) state.tab = 'log'
+    // Saves from before version 0.18 had a People switch instead of a choice of layers.
+    const { heat } = state as State & { heat?: boolean }
+    if (heat) state.layer = 'people'
+    delete (state as State & { heat?: boolean }).heat
   }
   rebuild()
   listen()

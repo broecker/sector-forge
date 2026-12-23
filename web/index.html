@@ -38,10 +38,10 @@ header p{flex:1;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:e
 #layers{left:10px;bottom:10px;right:10px;flex-wrap:wrap}#layers select,#layers button{font-size:15px;padding:0 10px}
 #toast{position:absolute;left:10px;top:10px;right:64px;display:none;width:fit-content;background:var(--ink);color:var(--bg);border-radius:4px;padding:6px 8px 6px 14px;align-items:center;gap:12px}
 #toast.on{display:flex}
-#legend{position:absolute;left:10px;top:10px;width:230px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 14px 2px;font-size:14px}#legend[hidden]{display:none}#legend b{font-weight:600}
+#legend,#reach{position:absolute;left:10px;top:10px;width:230px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 14px 2px;font-size:14px}#legend[hidden],#reach[hidden]{display:none}#legend b,#reach b{font-weight:600}#reach{padding-bottom:6px;width:auto;max-width:300px}#reach ul{list-style:none;margin:4px 0 0;padding:0}#reach li{display:flex;align-items:center;gap:8px;line-height:1.5}#reach i{flex:none;display:inline-block;width:16px;height:12px;border-radius:2px}#reach .heart{background:color-mix(in srgb,var(--soft) 30%,var(--bg))}#reach .edge{background:repeating-linear-gradient(135deg,var(--amber) 0 2px,color-mix(in srgb,var(--amber) 30%,var(--bg)) 2px 5px)}#reach .wild{background:repeating-linear-gradient(45deg,var(--soft) 0 1px,transparent 1px 4px),repeating-linear-gradient(135deg,var(--soft) 0 1px,var(--bg) 1px 4px);opacity:.7}#reach .dot{width:10px;height:10px;margin:0 3px;border-radius:50%;border:1.5px solid var(--ink);background:var(--bg)}#reach .dot.core{background:var(--ink)}
 #legend .ramp{height:10px;margin-top:4px;border-radius:2px;background:linear-gradient(90deg,var(--h0),var(--h1),var(--h2),var(--h3),var(--h4),var(--h5),var(--h6),var(--h7),var(--h8),var(--h9),var(--h10),var(--h11),var(--h12))}
 #legend .ticks{position:relative;height:20px}#legend .ticks span{position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap;color:var(--soft)}#legend .ticks span::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--soft)}#toast button{background:none;border-color:currentColor;min-height:36px}
-@media(max-width:520px){#layers{gap:4px}#layers select,#layers button{padding:0 6px;font-size:14px}#legend{width:190px;font-size:12px;padding:4px 10px 0}}
+@media(max-width:520px){#layers{gap:4px}#layers select,#layers button{padding:0 6px;font-size:14px}#legend,#reach{width:190px;font-size:12px;padding:4px 10px 0}#reach{width:auto;max-width:210px;padding-bottom:4px}}
 </style>
 <header><h1>Sector forge</h1><p id="where"></p></header>
 <main id="map">
@@ -54,10 +54,11 @@ header p{flex:1;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:e
   <div class="tools" id="layers">
     <select id="trade" aria-label="Trade lanes"><option value="off">Trade off</option><option value="main">Main trade</option><option value="all">All trade</option></select>
     <button id="comms" aria-pressed="true">Comms</button>
-    <button id="heat" aria-pressed="false">People</button>
+    <select id="layer" aria-label="What the map shades"><option value="">Powers</option><option value="people">People</option><option value="frontier">Frontiers</option></select>
     <select id="marks" aria-label="Marks on the map"><option value="now">New events</option><option value="all">+ old battles</option><option value="off">No marks</option></select>
   </div>
   <div id="legend" hidden><b>People in each hex</b><div class="ramp"></div><div class="ticks"><span style="left:12.5%">1,000</span><span style="left:50%">1 million</span><span style="left:87.5%">1 billion</span></div></div>
+  <div id="reach" hidden><b>Heartland and frontier</b><ul><li><i class="sw heart"></i>Heartland</li><li><i class="sw edge"></i>Frontier: within 2 parsecs of another power's world</li><li><i class="sw wild"></i>Borderland</li><li><i class="dot core"></i>Capital or core world</li><li><i class="dot"></i>Colony or outpost</li></ul></div>
   <div id="toast" role="status"><span></span><button hidden>Undo</button></div>
 </main>
 <style>
