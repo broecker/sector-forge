@@ -2,7 +2,7 @@
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.15, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.16, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -110,6 +110,8 @@ You have 3 free actions. You may then buy more: the first costs 5 RU, the second
 
 Jump range is 1 parsec at tech level 9, 2 at 11, 3 at 13 and 4 at 15.
 
+A tech level takes 40 research marks. For a power that researches most turns that is about a century, faster at war, with neighbours and with resources, and three or four centuries for one alone with none of those.
+
 ### Survey
 
 Action, free. Chart worlds within Jump +2 parsecs of your own, nearest first.
@@ -152,15 +154,16 @@ Action, 2 RU for each squadron. Build 1, plus 1 for each Class A starport you ho
 
 ### Research
 
-Action, 3 RU. Six marks raise your tech level by 1 (15 at most).
+Action, 3 RU. Marks add up from turn to turn; enough of them raise your tech level by 1 (15 at most).
 
-DMs: +1 if a power you know is ahead of you; +1 if you hold ruins; +1 with 4 or more core worlds.
+DMs: +1 if you know another power, +1 more if one you know is ahead of you; +1 at war; +1 if you hold a rich strike or an industrial core world; +1 if you hold ruins; +1 with 4 or more core worlds.
 
 | 2D6 | Result |
 | --- | --- |
 | 6 or less | Nothing |
 | 7-9 | 1 mark |
-| 10+ | 2 marks |
+| 10-12 | 2 marks |
+| 13+ | 3 marks |
 
 ### Talk
 

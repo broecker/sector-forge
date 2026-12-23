@@ -722,8 +722,11 @@ class Turn {
     const { s } = this
     if (p.treasury < 3 || p.tech >= 15) return false
     p.treasury -= 3
-    const r = this.roll('research', living(s).some(q => q.tech > p.tech && relation(s, p.id, q.id)?.contact != null) ? 1 : 0,
-      this.owned[p.id].some(id => this.b.luck.get(id)!.site === 'ruins') ? 1 : 0, this.owned[p.id].filter(id => s.worlds[id].pop >= 7).length >= 4 ? 1 : 0)
+    // Neighbours, war and resources drive invention.
+    const known = living(s).filter(q => q !== p && relation(s, p.id, q.id)?.contact != null), mine = this.owned[p.id], b = this.b
+    const rich = mine.some(id => b.luck.get(id)!.site === 'lode' || (s.worlds[id].pop >= 7 && INDUSTRIAL.includes(b.base.get(id)!.atmosphere)))
+    const r = this.roll('research', known.length ? 1 : 0, known.some(q => q.tech > p.tech) ? 1 : 0, this.enemies(p).length ? 1 : 0, rich ? 1 : 0,
+      mine.some(id => b.luck.get(id)!.site === 'ruins') ? 1 : 0, mine.filter(id => s.worlds[id].pop >= 7).length >= 4 ? 1 : 0)
     this.learn(p, r.n, r.note)
     return true
   }

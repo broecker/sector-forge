@@ -1,6 +1,6 @@
 # Sector Forge
 
-A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.15.
+A seeded sector generator, history simulator and map explorer, built on the open rules of the Cepheus Engine SRD. Version 0.16.
 
 **Try it: https://broecker.github.io/sector-forge/** — rebuilt from `main` on every push.
 
@@ -77,6 +77,7 @@ How the code relates to the table:
 - Travel zones in a history: Amber for a power's frontier worlds (within 2 parsecs of a settled world it doesn't hold), Red for non-aligned worlds, borderlands, pirate worlds and quarantine. Free worlds stay in the trade network; borderlands, pirate worlds and quarantine are closed to it.
 - Comm lines matter in a history. Between two powers they need a treaty (`Relation.treaty`, set by a peace or a pact) and are cut by war. A power's worlds within 2 parsecs of its comm network (`network`, `inTouch`) are in touch with the capital. The others get unrest tokens and break away first, and a power with most of its colonies out of touch rolls Unrest at +1. News between two powers that haven't met travels in 10 years instead of 20 when comm lines join their capitals.
 - Powers nobody plays rank worlds to settle with `siteValue` and the `SITE_SCORE` table: garden worlds, liquid water and rich strikes first, airless and hostile worlds last unless they are strategic outposts (`strategic`). A stepping stone, a world settled for its position, gets a port of Class C, or B once a colony (`HWorld.depot`). Each settlement records why it was made (`HWorld.why`, from `reasonFor`), shown in the log and the World tab.
+- Technology is slow: a tech level takes 40 research marks, about a century for a power that researches most turns. Contact with other powers, war, a rich strike or industrial core world, ruins and 4+ core worlds each add +1 to the Research roll.
 - Borderlands are worlds without an owner that have `border` set. Bands live in `state.bands` and mark their worlds with `band`. A band is not a power until it grows into one.
 
 Events carry a weight: 1 local, 2 known across a power, 3 big news, 4 turning point. The map marks events of weight 2 and up from the current five years.

@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.15, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.16, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -97,6 +97,8 @@ The best draw has the most points, then the most people. A colony or outpost tha
 You have ${n('actions')} free actions. You may then buy more: the first costs ${n('extraCost')} RU, the second ${n('extraCost') * 2}, the third ${n('extraCost') * 3} and so on. You may repeat an action, but attack only ${n('attacks') === 2 ? 'twice' : `${n('attacks')} times`} a turn.
 
 Jump range is 1 parsec at tech level 9, 2 at 11, 3 at 13 and 4 at 15.
+
+A tech level takes ${n('marks')} research marks. For a power that researches most turns that is about a century, faster at war, with neighbours and with resources, and three or four centuries for one alone with none of those.
 
 ${t('survey')}
 

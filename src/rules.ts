@@ -23,9 +23,9 @@ export const TABLES = {
     rows: [{ from: 2, n: 0, text: 'The expedition fails' }, { from: 5, n: 1, text: 'An outpost' }, { from: 11, n: 2, text: 'A colony at once, if the world can support one' }],
   },
   research: {
-    name: 'Research', when: 'Action, 3 RU. Six marks raise your tech level by 1 (15 at most).',
-    dms: ['+1 if a power you know is ahead of you', '+1 if you hold ruins', '+1 with 4 or more core worlds'],
-    rows: [{ from: 2, n: 0, text: 'Nothing' }, { from: 7, n: 1, text: '1 mark' }, { from: 10, n: 2, text: '2 marks' }],
+    name: 'Research', when: 'Action, 3 RU. Marks add up from turn to turn; enough of them raise your tech level by 1 (15 at most).',
+    dms: ['+1 if you know another power, +1 more if one you know is ahead of you', '+1 at war', '+1 if you hold a rich strike or an industrial core world', '+1 if you hold ruins', '+1 with 4 or more core worlds'],
+    rows: [{ from: 2, n: 0, text: 'Nothing' }, { from: 7, n: 1, text: '1 mark' }, { from: 10, n: 2, text: '2 marks' }, { from: 13, n: 3, text: '3 marks' }],
   },
   talk: {
     name: 'Talk', when: 'Action, free. Pick a power you know and are not at war with.',
@@ -132,7 +132,7 @@ export const NUMBERS = {
   homeIncome: { value: 3, text: 'RU a turn from the homeland' },
   settleCost: { value: 2, text: 'RU to settle a world' },
   squadronCost: { value: 2, text: 'RU for a squadron' },
-  marks: { value: 6, text: 'Research marks for a tech level' },
+  marks: { value: 40, text: 'Research marks for a tech level' },
   actions: { value: 3, text: 'Free actions a turn' },
   extraCost: { value: 5, text: 'RU for the first extra action, and as much again for each one after' },
   attacks: { value: 2, text: 'Attacks a turn, at most' },
