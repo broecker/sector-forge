@@ -33,6 +33,8 @@ interface State {
   needFuel: boolean
   trade: 'off' | 'main' | 'all'
   comms: boolean
+  /** Population layer: people per hex as a heatmap, in place of the powers' colours. */
+  heat?: boolean
   full: boolean
   /** Map point at the centre of the view, in hex radii, and the hex radius in pixels. */
   view: { x: number; y: number; zoom: number } | null
@@ -92,14 +94,33 @@ function colours() {
   const probe = document.createElement('i')
   document.body.append(probe)
   const out: Record<string, string> = {}
-  for (const n of ['bg', 'ink', 'soft', 'line', 'fill', 'red', 'blue', 'amber', 'dry', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5']) {
+  for (const n of ['bg', 'ink', 'soft', 'line', 'fill', 'red', 'blue', 'amber', 'dry', 'p0', 'p1', 'p2', 'p3', 'p4', 'p5', ...Array.from({ length: HEAT_STEPS }, (_, i) => `h${i}`)]) {
     probe.style.color = `var(--${n})`
     out[n] = getComputedStyle(probe).color
   }
   probe.remove()
   return out
 }
+/** The population layer: 13 steps of one blue, from 100 people a hex to ten billion. */
+const HEAT_STEPS = 13, HEAT_FROM = 2, HEAT_TO = 10
 let ink = colours()
+const heatStep = (v: number) => Math.round((C.clamp(v, HEAT_FROM, HEAT_TO) - HEAT_FROM) / (HEAT_TO - HEAT_FROM) * (HEAT_STEPS - 1))
+let heatOf: { sector: C.Sector; cells: [C.Hex, number][] } | null = null
+/** People per hex: a world's own hex, and a faint halo of a hundredth as many in the hexes next to it. Log10 of the total, from 1,000 up. */
+function heatCells(): [C.Hex, number][] {
+  if (heatOf?.sector === sector) return heatOf.cells
+  const sum = new Map<string, { h: C.Hex; n: number }>()
+  for (const w of sector.worlds) if (w.population) {
+    const people = Math.max(1, w.popModifier) * 10 ** w.population
+    for (const h of C.hexesWithin(w, 1, stars.shape)) {
+      const key = C.hexId(h), cell = sum.get(key) ?? sum.set(key, { h, n: 0 }).get(key)!
+      cell.n += C.distance(w, h) ? people / 100 : people
+    }
+  }
+  const cells = [...sum.values()].map(c => [c.h, Math.log10(c.n)] as [C.Hex, number]).filter(c => c[1] >= 3)
+  heatOf = { sector, cells }
+  return cells
+}
 const tint = (slot: number) => ink['p' + slot]
 
 /** Breakaway powers are hatched as well as coloured, so nobody has to tell six colours apart. */
@@ -144,17 +165,25 @@ function paint() {
     ctx.moveTo(cx + R, cy); ctx.lineTo(cx + a, cy + b); ctx.lineTo(cx - a, cy + b)
     ctx.lineTo(cx - R, cy); ctx.lineTo(cx - a, cy - b); ctx.lineTo(cx + a, cy - b); ctx.closePath()
   }
-  const then = past()
+  const then = past(), heat = !!state.heat
+  // The population layer replaces the powers' colours, and goes under everything.
+  if (heat) {
+    const steps: C.Hex[][] = Array.from({ length: HEAT_STEPS }, () => [])
+    for (const [h, n] of heatCells()) if (onScreen(X(px(h)), Y(py(h)), R * 2)) steps[heatStep(n)].push(h)
+    steps.forEach((list, i) => { if (!list.length) return; ctx.beginPath(); for (const h of list) hexPath(h); ctx.fillStyle = ink[`h${i}`]; ctx.fill() })
+  }
   // Territory first, under everything
   if (then) {
     ctx.save()
     ctx.translate(W / 2 - v.x * R, H / 2 - v.y * R)
     ctx.scale(R, R)
     if (wilds) {
-      ctx.globalAlpha = 0.5
-      ctx.fillStyle = hatch(ink.soft, 1 / R, true)
-      ctx.fill(wilds.fill)
-      ctx.globalAlpha = 1
+      if (!heat) {
+        ctx.globalAlpha = 0.5
+        ctx.fillStyle = hatch(ink.soft, 1 / R, true)
+        ctx.fill(wilds.fill)
+        ctx.globalAlpha = 1
+      }
       ctx.setLineDash([0.28, 0.2])
       ctx.strokeStyle = ink.ink
       ctx.lineWidth = Math.min(2.5, 1 + R / 25) / R
@@ -162,10 +191,12 @@ function paint() {
       ctx.setLineDash([])
     }
     for (const realm of land) {
-      ctx.globalAlpha = realm.hatched ? 0.4 : 0.22
-      ctx.fillStyle = realm.hatched ? hatch(tint(realm.colour), 1 / R) : tint(realm.colour)
-      ctx.fill(realm.fill)
-      ctx.globalAlpha = 1
+      if (!heat) {
+        ctx.globalAlpha = realm.hatched ? 0.4 : 0.22
+        ctx.fillStyle = realm.hatched ? hatch(tint(realm.colour), 1 / R) : tint(realm.colour)
+        ctx.fill(realm.fill)
+        ctx.globalAlpha = 1
+      }
       ctx.strokeStyle = tint(realm.colour)
       ctx.lineWidth = Math.min(3, 1.2 + R / 20) / R
       ctx.stroke(realm.border)
@@ -181,8 +212,8 @@ function paint() {
   if (sel && R > 3.5) {
     ctx.beginPath()
     for (const h of C.hexesWithin(sel, state.jump, stars.shape)) hexPath(h)
-    ctx.fillStyle = then ? ink.ink : ink.fill
-    ctx.globalAlpha = then ? 0.1 : 1
+    ctx.fillStyle = then || heat ? ink.ink : ink.fill
+    ctx.globalAlpha = then || heat ? 0.1 : 1
     ctx.fill()
     ctx.globalAlpha = 1
   }
@@ -237,7 +268,7 @@ function paint() {
   }
   const k = Math.max(0.35, Math.min(1.6, R / 22))
   if (state.trade !== 'off' && !playing && !working)
-    lanes(sector.trade, r => state.trade === 'main' && r.traffic < MAIN_TRAFFIC ? 0 : Math.round((0.8 + Math.min(8, r.traffic) * 0.75) * k * 4) / 4, then ? ink.ink : ink.blue, then ? 0.3 : 0.5)
+    lanes(sector.trade, r => state.trade === 'main' && r.traffic < MAIN_TRAFFIC ? 0 : Math.round((0.8 + Math.min(8, r.traffic) * 0.75) * k * 4) / 4, then || heat ? ink.ink : ink.blue, then || heat ? 0.3 : 0.5)
   if (state.comms) lanes(sector.comms, () => Math.max(1, 1.8 * k), then ? ink.soft : ink.red, 0.85)
 
   if (currentRoute) {
@@ -377,7 +408,7 @@ function world(w: C.World, x: number, y: number, R: number, font: (s: number, wt
       ctx.moveTo(x, y - k); ctx.lineTo(x + k, y); ctx.lineTo(x, y + k); ctx.lineTo(x - k, y); ctx.closePath()
     } else ctx.arc(x, y, size, 0, 7)
     const airless = w.atmosphere <= 1 || (w.atmosphere >= 10 && w.atmosphere <= 12)
-    ctx.fillStyle = then ? (power ? tint(power.colour) : h?.band !== undefined ? ink.ink : ink.bg) : airless ? ink.bg : w.hydro ? ink.blue : ink.dry
+    ctx.fillStyle = state.heat ? ink.bg : then ? (power ? tint(power.colour) : h?.band !== undefined ? ink.ink : ink.bg) : airless ? ink.bg : w.hydro ? ink.blue : ink.dry
     ctx.fill()
     ctx.strokeStyle = ink.ink
     ctx.lineWidth = Math.max(0.8, R * 0.035)
@@ -622,6 +653,8 @@ function refresh() {
   ;({ log: logPanel, campaign: campaignPanel, world: worldPanel, find: findPanel, rules: rulesPanel, sector: sectorPanel })[state.tab]()
   $<HTMLSelectElement>('trade').value = state.trade
   $('comms').setAttribute('aria-pressed', String(state.comms))
+  $('heat').setAttribute('aria-pressed', String(!!state.heat))
+  $('legend').hidden = !state.heat
   $<HTMLSelectElement>('marks').value = state.marks
   $('marks').hidden = state.mode !== 'history'
   timeline()
@@ -634,7 +667,7 @@ function refresh() {
 
 // ---------- rules and balance ----------
 
-const LIMITS: Record<NumberKey, [number, number]> = { startTech: [9, 15], startRU: [0, 30], homeIncome: [0, 12], settleCost: [0, 8], squadronCost: [0, 8], growOn: [2, 6], growPer: [1, 8], marks: [1, 12], actions: [1, 8], extraCost: [1, 20], attacks: [0, 6], warAt: [3, 9], attritionFrom: [1, 12], calmAfter: [1, 20], rebuildOn: [1, 7] }
+const LIMITS: Record<NumberKey, [number, number]> = { startTech: [9, 15], startRU: [0, 30], homeIncome: [0, 12], settleCost: [0, 8], squadronCost: [0, 8], growOn: [2, 7], coreGrowOn: [2, 13], marks: [1, 12], actions: [1, 8], extraCost: [1, 20], attacks: [0, 6], warAt: [3, 9], attritionFrom: [1, 12], calmAfter: [1, 20], rebuildOn: [1, 7] }
 const isNumber = (k: string): k is NumberKey => k in NUMBERS
 const tweaks = (): Tweaks => state.history.tweaks ?? {}
 const changed = () => Object.keys(tweaks()) as (NumberKey | TableKey)[]
@@ -929,6 +962,7 @@ function listen() {
   on('fit', 'click', () => { fit(); refresh() })
   on('trade', 'change', e => { state.trade = e.target.value; refresh() })
   on('comms', 'click', () => { state.comms = !state.comms; refresh() })
+  on('heat', 'click', () => { state.heat = !state.heat; refresh() })
   on('full', 'click', () => { state.full = !state.full; refresh() })
   $('toast').querySelector('button')!.addEventListener('click', () => {
     if (!undo) return

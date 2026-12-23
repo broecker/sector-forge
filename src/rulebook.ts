@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.11, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.12, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -70,7 +70,7 @@ Worlds with unrest, pirates or a quarantine pay nothing. War stops trade and mai
 
 ### Growth
 
-Count your worlds that can still grow. Roll 1D6 for every ${n('growPer')} of them, rounding up. Each ${n('growOn')}+ lets one world grow one step: an outpost to 3, then 1 population code, ten times as many people. The world with the most room left goes first, then the one with the highest limit. Worlds with unrest or a quarantine don't grow and don't count.\n\nA new colony takes about 40 years to reach a million people, 60 to become a core world and over a century to reach a billion, unless people move there (see Population).
+Each world that can still grow rolls for itself. An outpost or colony grows one step on ${n('growOn')}+ on 1D6: an outpost fills up to 3, then each step is 1 population code, ten times as many people. A core world grows one step on ${n('coreGrowOn')}+ on 2D6. Worlds with unrest or a quarantine don't grow.\n\nA new colony takes about 65 years to reach a million people and 80 to become a core world. From there a billion takes another half century or more, and only a few worlds get there in the first 200 years. People moving in can speed a colony up (see Population).
 
 ### Population
 
@@ -88,7 +88,7 @@ A **draw** is a colony or core world that pulls in workers. Add up:
 
 ${t('migration')}
 
-The best draw has the most points, then the most people. A world that gets limit +1 grows one step at once, if it can. The world people leave is your biggest without a draw, with 5 or more, other than the capital, that has not already lost 2 limit. If there is none, the settlers come from all over.
+The best draw has the most points, then the most people. A colony or outpost that gets limit +1 grows one step at once, if it can. A core world only gets the room, and still grows on its own roll. The world people leave is your biggest without a draw, with 5 or more, other than the capital, that has not already lost 2 limit. If there is none, the settlers come from all over.
 
 **Rebuilding:** a world below its starting limit that has seen no battle for 10 years rolls 1D6 each turn: on ${n('rebuildOn')}+ it gets 1 back.
 

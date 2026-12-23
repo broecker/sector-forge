@@ -215,7 +215,9 @@ test('comm lines join powers only after a treaty, and never in a war; out-of-tou
       // A new unrest token goes to a world out of touch whenever the power has one without a token.
       const net = H.sectorAt(b, before).comms
       for (const e of s.events.slice(before.events.length)) if (e.title.startsWith('Unrest on')) {
-        const p = s.powers[e.powers[0]], touch = H.inTouch(b, before, net, before.powers[p.id])
+        const p = before.powers[e.powers[0]]
+        if (!p) continue // born this turn
+        const touch = H.inTouch(b, before, net, p)
         troubles++
         if (!touch.has(e.worlds[0])) far++
       }

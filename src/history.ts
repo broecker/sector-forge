@@ -601,14 +601,15 @@ class Turn {
     return this.sites(p).length ? 'expand' : 'full'
   }
 
-  /** One die for every 4 worlds that still have room, biggest future first. */
+  /**
+   * Every world that still has room rolls for itself: an outpost or colony grows one step on 1D6 of growOn or more,
+   * a core world on 2D6 of coreGrowOn or more. Big worlds grow slowly.
+   */
   private grow(p: Power) {
-    const { s, b, d } = this, limit = b.num('growOn')
-    const room = this.owned[p.id].filter(id => { const h = s.worlds[id]; return nextSize(h.pop, b.cap(id, h)) > h.pop && !h.unrest && (h.quarantine ?? 0) <= s.year })
-      .sort((x, y) => (b.cap(y, s.worlds[y]) - s.worlds[y].pop) - (b.cap(x, s.worlds[x]) - s.worlds[x].pop) || b.cap(y, s.worlds[y]) - b.cap(x, s.worlds[x]) || (x < y ? -1 : 1))
-    let grown = 0
-    for (let n = Math.ceil(room.length / b.num('growPer')); n > 0; n--) if (d.d6() >= limit) grown++
-    for (const id of room.slice(0, grown)) {
+    const { s, b, d } = this, young = b.num('growOn'), core = b.num('coreGrowOn')
+    const grown = this.owned[p.id].filter(id => { const h = s.worlds[id]; return nextSize(h.pop, b.cap(id, h)) > h.pop && !h.unrest && (h.quarantine ?? 0) <= s.year })
+      .filter(id => s.worlds[id].pop < CAPITAL_POP ? d.d6() >= young : d.d6(2) >= core)
+    for (const id of grown) {
       const h = s.worlds[id]
       h.pop = nextSize(h.pop, b.cap(id, h))
       if (h.pop >= 7) this.say('growth', h.pop >= 9 ? 2 : 1, h.pop >= 9 ? `${this.name(id)} passes a billion people` : `${this.name(id)} comes of age`,
@@ -1148,7 +1149,7 @@ class Turn {
       const from = mine.filter(x => { const o = s.worlds[x]; return x !== id && x !== p.capital && o.pop >= 5 && !draw(b, x, o) && (o.shift ?? 0) > -2 })
         .sort((x, y) => s.worlds[y].pop - s.worlds[x].pop || (x < y ? -1 : 1))[0]
       h.shift = (h.shift ?? 0) + 1
-      h.pop = nextSize(h.pop, b.cap(id, h))
+      if (h.pop < CAPITAL_POP) h.pop = nextSize(h.pop, b.cap(id, h)) // a colony fills at once; a core world still grows at its own pace
       if (from) { const o = s.worlds[from]; o.shift = (o.shift ?? 0) - 1; o.pop = Math.min(o.pop - 1, b.cap(from, o)) }
       const why = b.luck.get(id)!.site === 'lode' ? `the strike at ${w.name}` : w.size === 0 ? `the belt mines of ${w.name}` : `the yards and foundries of ${w.name}`
       this.say('growth', h.pop >= 9 && was < 9 || h.pop >= 7 && was < 7 ? 2 : 1, `Workers flock to ${w.name}`,

@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Interactive hex star map for 2D6 science fiction role-playing. It generates one to sixteen subsectors of worlds from a seed using the open Cepheus Engine rules, then simulates centuries of history in which rival powers arrive at the edges, explore, settle, trade and fight. Scrub the timeline, see borders and battles, and copy any year as a campaign start. Also: sector generator, world history simulator, UWP generator.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0c);--ink:light-dark(#111,#f2f1ee);--soft:light-dark(#5c5c5c,#a5a4a0);--line:light-dark(#d4d4d4,#333336);--fill:light-dark(#f1f1f1,#1b1b1e);--red:light-dark(#c8102e,#ff4a5c);--blue:light-dark(#0b62b8,#57a6f2);--amber:light-dark(#d97f00,#f0a030);--dry:light-dark(#b98a4b,#c99a5c);--p0:light-dark(#257de0,#338ced);--p1:light-dark(#d55a9b,#e24d8b);--p2:light-dark(#008a17,#0aac23);--p3:light-dark(#8a6d00,#c79a2a);--p4:light-dark(#6a4ce2,#9887ef);--p5:light-dark(#008f8f,#22b3b3)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0b0c);--ink:light-dark(#111,#f2f1ee);--soft:light-dark(#5c5c5c,#a5a4a0);--line:light-dark(#d4d4d4,#333336);--fill:light-dark(#f1f1f1,#1b1b1e);--red:light-dark(#c8102e,#ff4a5c);--blue:light-dark(#0b62b8,#57a6f2);--amber:light-dark(#d97f00,#f0a030);--dry:light-dark(#b98a4b,#c99a5c);--p0:light-dark(#257de0,#338ced);--p1:light-dark(#d55a9b,#e24d8b);--p2:light-dark(#008a17,#0aac23);--p3:light-dark(#8a6d00,#c79a2a);--p4:light-dark(#6a4ce2,#9887ef);--p5:light-dark(#008f8f,#22b3b3);--h0:light-dark(#cce3fd,#0e3d7e);--h1:light-dark(#b6d5f8,#0f4a96);--h2:light-dark(#9dc8f7,#1757ac);--h3:light-dark(#84b9f3,#1b64be);--h4:light-dark(#6aabf1,#2370cd);--h5:light-dark(#519ced,#257de0);--h6:light-dark(#338ced,#338ced);--h7:light-dark(#257de0,#519ced);--h8:light-dark(#2370cd,#6aabf1);--h9:light-dark(#1b64be,#84b9f3);--h10:light-dark(#1757ac,#9dc8f7);--h11:light-dark(#0f4a96,#b6d5f8);--h12:light-dark(#0e3d7e,#cce3fd)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -37,7 +37,11 @@ header p{flex:1;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:e
 #zoom{right:10px;top:10px;flex-direction:column}#zoom button{width:44px;padding:0;font-size:20px}
 #layers{left:10px;bottom:10px;right:10px;flex-wrap:wrap}#layers select,#layers button{font-size:15px;padding:0 10px}
 #toast{position:absolute;left:10px;top:10px;right:64px;display:none;width:fit-content;background:var(--ink);color:var(--bg);border-radius:4px;padding:6px 8px 6px 14px;align-items:center;gap:12px}
-#toast.on{display:flex}#toast button{background:none;border-color:currentColor;min-height:36px}
+#toast.on{display:flex}
+#legend{position:absolute;left:10px;top:10px;width:230px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:6px 14px 2px;font-size:14px}#legend[hidden]{display:none}#legend b{font-weight:600}
+#legend .ramp{height:10px;margin-top:4px;border-radius:2px;background:linear-gradient(90deg,var(--h0),var(--h1),var(--h2),var(--h3),var(--h4),var(--h5),var(--h6),var(--h7),var(--h8),var(--h9),var(--h10),var(--h11),var(--h12))}
+#legend .ticks{position:relative;height:20px}#legend .ticks span{position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap;color:var(--soft)}#legend .ticks span::before{content:"";position:absolute;left:50%;top:-4px;height:4px;border-left:1px solid var(--soft)}#toast button{background:none;border-color:currentColor;min-height:36px}
+@media(max-width:520px){#layers{gap:4px}#layers select,#layers button{padding:0 6px;font-size:14px}#legend{width:190px;font-size:12px;padding:4px 10px 0}}
 </style>
 <header><h1>Sector forge</h1><p id="where"></p></header>
 <main id="map">
@@ -50,8 +54,10 @@ header p{flex:1;color:#c9c9c9;white-space:nowrap;overflow:hidden;text-overflow:e
   <div class="tools" id="layers">
     <select id="trade" aria-label="Trade lanes"><option value="off">Trade off</option><option value="main">Main trade</option><option value="all">All trade</option></select>
     <button id="comms" aria-pressed="true">Comms</button>
+    <button id="heat" aria-pressed="false">People</button>
     <select id="marks" aria-label="Marks on the map"><option value="now">New events</option><option value="all">+ old battles</option><option value="off">No marks</option></select>
   </div>
+  <div id="legend" hidden><b>People in each hex</b><div class="ramp"></div><div class="ticks"><span style="left:12.5%">1,000</span><span style="left:50%">1 million</span><span style="left:87.5%">1 billion</span></div></div>
   <div id="toast" role="status"><span></span><button hidden>Undo</button></div>
 </main>
 <style>
