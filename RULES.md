@@ -439,6 +439,9 @@ If it can't do what the table says, take the next one down, going back to the to
 | Ruins | +2 |
 | Strategic outpost (see below) | +2 |
 | A planetoid belt or gas giant | +1 |
+| Dense atmosphere (8 or 9) | +1 |
+| Water 50-90% (5-9) | +1 |
+| Gravity 0.7 to 1.3 g (size 6-9) | +1 |
 | Atmosphere 0-1 or 10+, unless it is a strategic outpost | −3 |
 | Each parsec from the world it is settled from | −1 |
 | Every 3 points of its limit | +1 |

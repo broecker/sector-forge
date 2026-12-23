@@ -1410,6 +1410,7 @@ export function siteValue(b: Board, s: HState, p: Power, id: WorldId, reached: S
   const barren = w.atmosphere <= 1 || w.atmosphere >= 10, why = strategic(b, s, p, id, reached)
   return (C.tradeCodes(w).includes('Ga') ? key('garden') : 0) + (site === 'lode' ? key('lode') : 0) + (site === 'ruins' ? key('ruins') : 0)
     + (w.hydro >= 1 && w.atmosphere >= 2 && w.atmosphere <= 9 ? key('water') : 0) + (w.belts || w.gasGiants ? key('fuel') : 0)
+    + (w.atmosphere === 8 || w.atmosphere === 9 ? key('dense') : 0) + (w.hydro >= 5 && w.hydro <= 9 ? key('seas') : 0) + (w.size >= 6 && w.size <= 9 ? key('gravity') : 0)
     + (why ? key('strategic') : barren ? key('barren') : 0) + Math.floor(b.cap(id, s.worlds[id]) / 3) * key('limit')
 }
 
