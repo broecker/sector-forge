@@ -515,7 +515,7 @@ function worldPanel() {
     ${row('System', `${plural(w.gasGiants, 'gas giant')}, ${plural(w.belts, 'planetoid belt')}`)}
     ${row('Fuel', fuels[C.fuel(w)])}
     ${w.hazards.length ? row('Hazards', w.hazards.join(', ')) : ''}
-    ${h?.settled ? row('Settled', `Year ${h.settled}${h.why ? `, ${h.why}` : ''}`) : ''}</dl>
+    ${h?.settled ? row('Settled', `Year ${h.settled}${h.why ? `, ${linked(h.why)}` : ''}`) : ''}</dl>
     ${happened}
     <div style="margin-top:16px">${trip}</div>
     <h3>${near.length ? plural(near.length, state.mode === 'book' ? 'world' : 'settled world') : state.mode === 'book' ? 'No worlds' : 'No settled worlds'} within Jump-${state.jump}</h3>
@@ -528,8 +528,20 @@ function worldPanel() {
 
 /** A power's colour, hatched if it was born on the map, as on the map itself. */
 const swatch = (p: Hist.Power) => `<i class="sw${p.from ? '' : ' h'}" style="background-color:var(--p${p.colour})"></i>`
-const news = (list: Hist.HEvent[], go = true) => `<ol class="news">${list.map(e => `<li class="w${e.weight}">${go ? `<button class="yr" data-turn="${e.turn}" aria-label="Go to year ${e.year}">${e.year}</button>` : `<span class="yr">${e.year}</span>`}${svg(groupOf(e.kind))}<div>${go && e.worlds.length ? `<button data-see="${e.worlds[0]}">${e.title}</button>` : `<b>${e.title}</b>`}<p>${e.text}</p>${e.roll ? `<p class="roll">${e.roll}</p>` : ''}</div></li>`).join('')}</ol>`
-const notes = (title: string, list: Note[]) => list.length ? `<h3>${title}</h3><ul class="notes">${list.map(n => `<li>${n.world ? `<button data-see="${n.world}">${n.title}</button>` : `<b>${n.title}</b>`}<p>${n.text}</p></li>`).join('')}</ul>` : ''
+/** World names in running text become links that select the world and zoom to it. A name right before another capitalised word or a dash belongs to a power or a band ("Rikus League", "Rikus–Zuror War") and is left alone; so are names that two worlds share. */
+let names: { stars: C.Sector; find: RegExp; ids: Map<string, C.WorldId> } | null = null
+function linked(text: string): string {
+  if (names?.stars !== stars) {
+    const count = new Map<string, number>()
+    for (const w of stars.worlds) count.set(w.name, (count.get(w.name) ?? 0) + 1)
+    const ids = new Map(stars.worlds.filter(w => count.get(w.name) === 1).map(w => [w.name, w.id]))
+    const alts = [...ids.keys()].sort((a, b) => b.length - a.length).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    names = { stars, ids, find: new RegExp(`(?<![\\p{L}–-])(${alts.join('|') || '(?!)'})(?![\\p{L}–-]|\\s\\p{Lu})`, 'gu') }
+  }
+  return text.replace(names.find, n => `<button class="wl" data-see="${names!.ids.get(n)}">${n}</button>`)
+}
+const news = (list: Hist.HEvent[], go = true) => `<ol class="news">${list.map(e => `<li class="w${e.weight}">${go ? `<button class="yr" data-turn="${e.turn}" aria-label="Go to year ${e.year}">${e.year}</button>` : `<span class="yr">${e.year}</span>`}${svg(groupOf(e.kind))}<div>${go && e.worlds.length ? `<button data-see="${e.worlds[0]}">${e.title}</button>` : `<b>${linked(e.title)}</b>`}<p>${linked(e.text)}</p>${e.roll ? `<p class="roll">${e.roll}</p>` : ''}</div></li>`).join('')}</ol>`
+const notes = (title: string, list: Note[]) => list.length ? `<h3>${title}</h3><ul class="notes">${list.map(n => `<li>${n.world ? `<button data-see="${n.world}">${n.title}</button>` : `<b>${linked(n.title)}</b>`}<p>${linked(n.text)}</p></li>`).join('')}</ul>` : ''
 let told: { state: Hist.HState; brief: Brief } | null = null
 
 const noHistory = '<h2>No history yet</h2><p style="margin-top:8px">The map shows every world as the book’s dice made it, all at once. A history starts with expeditions at the edges and fills the map one colony at a time.</p><div class="row" style="margin-top:12px"><button class="go" id="begin">Start a history</button></div>'
@@ -583,7 +595,7 @@ function goodYears(s: Hist.HState): string {
   const body = !list ? `<p class="soft" id="scanning" role="status">Reading the history</p>`
     : !list.length ? '<p class="soft">Nothing much happens in this history. Any year will do.</p>'
     : `<p class="soft" style="margin-top:4px">Turning points in ${LAST * Hist.YEARS} years of this history. Pick one to see the map and the campaign start for that year. The “then” lines are for the referee.</p>
-      <ol class="news years">${list.map(m => `<li class="w3${m.turn === s.turn ? ' here' : ''}"><button class="yr" data-open="${m.turn} ${m.world ?? ''}" aria-label="Go to year ${m.year}">${m.year}</button>${svg(TAG_GROUP[m.tag])}<div><button data-open="${m.turn} ${m.world ?? ''}">${m.title}</button>${m.turn === s.turn ? ' <span class="chip">On the map</span>' : ''}<p>${m.text}</p>${m.next.length ? `<p class="then">Then: ${m.next.map(n => `${n.year} ${n.title}`).join('; ')}</p>` : ''}</div></li>`).join('')}</ol>`
+      <ol class="news years">${list.map(m => `<li class="w3${m.turn === s.turn ? ' here' : ''}"><button class="yr" data-open="${m.turn} ${m.world ?? ''}" aria-label="Go to year ${m.year}">${m.year}</button>${svg(TAG_GROUP[m.tag])}<div><button data-open="${m.turn} ${m.world ?? ''}">${m.title}</button>${m.turn === s.turn ? ' <span class="chip">On the map</span>' : ''}<p>${linked(m.text)}</p>${m.next.length ? `<p class="then">Then: ${m.next.map(n => `${n.year} ${linked(n.title)}`).join('; ')}</p>` : ''}</div></li>`).join('')}</ol>`
   return `<details class="years" id="years"${yearsOpen ? ' open' : ''}><summary>Good years to start</summary>${body}</details>`
 }
 
@@ -602,7 +614,7 @@ function campaignPanel() {
     ${gone.length ? `<p class="soft" style="margin-top:8px">Gone: ${gone.map(p => `${p.name} (${p.founded}–${p.ended})`).join(', ')}</p>` : ''}
     <div class="row" style="margin-top:14px"><button class="go" id="cbrief">Copy campaign start for ${s.year}</button></div>
     ${notes('Where things stand', x.situation)}${notes('Good places to start', x.starts)}${notes('Flashpoints', x.flashpoints)}${notes('Hooks', x.hooks)}
-    <h3>The powers</h3><ul class="notes">${x.powers.map(p => `<li>${p.text}</li>`).join('')}</ul>`
+    <h3>The powers</h3><ul class="notes">${x.powers.map(p => `<li>${linked(p.text)}</li>`).join('')}</ul>`
 }
 
 /** Worlds held by each power over time, with war years marked along the top. */
@@ -1047,7 +1059,7 @@ function listen() {
       const w = sector.world(d.see)!
       state.selected = w.id
       fitted = false
-      state.view = { x: px(w), y: py(w), zoom: Math.max(state.view!.zoom, 16) }
+      state.view = { x: px(w), y: py(w), zoom: Math.max(state.view!.zoom, b.classList.contains('wl') ? 24 : 16) }
       refresh()
     }
     else if (b.id === 'cbrief' || b.id === 'cbrief2') copy(campaignText(board!, past()!, sector), `the campaign start for year ${past()!.year}`)
