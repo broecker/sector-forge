@@ -224,6 +224,18 @@ function paint() {
     }
     ctx.restore()
   }
+  // On the Frontiers layer, with the Reaping in play, the worlds it has reaped and nobody has resettled are dark hexes.
+  if (reach && board?.config.endgame?.includes('interloper')) {
+    ctx.beginPath()
+    for (const w of sector.worlds) { const h = then!.worlds[w.id]; if (h?.razed !== undefined && !h.pop && onScreen(X(px(w)), Y(py(w)), R * 2)) hexPath(w) }
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = ink.ink
+    ctx.fill()
+    ctx.globalAlpha = 0.5
+    ctx.fillStyle = hatch(ink.bg, R / 10)
+    ctx.fill()
+    ctx.globalAlpha = 1
+  }
   // On the Frontiers layer, Red Zone systems get a red hex of their own: non-aligned, borderland, pirate, quarantined or dead.
   if (reach) {
     ctx.beginPath()
@@ -768,6 +780,7 @@ function refresh() {
   $('legendtitle').textContent = techKey ? 'Tech level of each world' : 'People in each hex'
   $('legendticks').innerHTML = techKey ? [6, 9, 12, 15].map(tl => mark(`${tl === 6 ? '≤ ' : ''}TL ${tl}`, (techStep(tl) + 0.5) / HEAT_STEPS)).join('') : mark('1,000', 0.125) + mark('1 million', 0.5) + mark('1 billion', 0.875)
   $('reach').hidden = !(state.layer === 'frontier' && byPower)
+  $('reaped').hidden = !state.history.endgame?.includes('interloper')
   $<HTMLSelectElement>('marks').value = state.marks
   $('marks').hidden = state.mode !== 'history'
   timeline()
