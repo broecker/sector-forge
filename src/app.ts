@@ -1217,10 +1217,17 @@ function listen() {
     $('print').innerHTML = `<style>${PRINT_CSS}</style><div class="print">${doc.body.innerHTML}</div>`
     try { window.print() } catch { toast('This browser blocked printing here. Use Save as a page, then print that.') }
   })
+  // Inside a claude.ai artifact a plain download does nothing, so it goes through the viewer's own save.
+  type Saver = { save(f: { filename: string, data: string }): Promise<unknown> }
+  const host = (window as unknown as { claude?: { use?(n: string): Promise<Saver | null> } }).claude
+  let saver: Saver | null = null
+  host?.use?.('downloads').then(d => { saver = d }, () => {})
   on('psave', 'click', () => {
-    const a = document.createElement('a'), year = past()?.year
+    const year = past()?.year, filename = `${sector.name}${year !== undefined ? ` year ${year}` : ''}.html`
+    if (saver) { saver.save({ filename, data: report() }).catch(() => toast('The page was not saved.')); return }
+    const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([report()], { type: 'text/html' }))
-    a.download = `${sector.name}${year !== undefined ? ` year ${year}` : ''}.html`
+    a.download = filename
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 10000)
   })
