@@ -201,7 +201,7 @@ test('a power’s worlds share its government and law, and zones mark frontiers 
       const edge = H.frontier(b, s, w.id)
       assert.equal(w.zone, edge ? 'A' : '', C.worldLine(w))
       assert.ok(!w.closed)
-      if (w.population >= 7) assert.ok('ABC'.includes(w.starport), C.worldLine(w))
+      if (w.population >= 7 && !(p.capital === w.id && h.seat)) assert.ok('ABC'.includes(w.starport), C.worldLine(w))
       else if (w.population >= 4) assert.ok(w.starport !== 'X', C.worldLine(w))
       edge ? frontier++ : interior++
     }
@@ -428,4 +428,26 @@ test('good years to start: spread out, varied, and each eve of war comes before 
     for (const m of list) tags.set(m.tag, (tags.get(m.tag) ?? 0) + 1)
     assert.ok([...tags.values()].every(n => n <= 2))
   }
+})
+
+test('a capital won by breaking away keeps the starport it had, then grows into it', () => {
+  let checked = 0
+  for (const seed of ['first light', 'tharnus zecusus', 'a', 'b', 'c']) {
+    const b = new H.Board(C.Sector.generate(C.newConfig(seed)), { powers: 3, run: 1 })
+    const frames = [H.begin(b)]
+    for (let i = 0; i < 100; i++) frames.push(H.step(b, frames[frames.length - 1]))
+    const last = frames[frames.length - 1]
+    for (const p of last.powers) {
+      if (p.from) continue
+      const t = frames.findIndex(f => f.powers[p.id]), id = frames[t].powers[p.id].capital, was = frames[t - 1].worlds[id], now = frames[t].worlds[id]
+      assert.ok(now.seat, `${seed}: ${p.name} has no seat port`)
+      if (!was.pop || was.owner < 0 || now.lastBattle === frames[t].year || (now.wrecked ?? 0) > frames[t].year || (was.wrecked ?? 0) > frames[t - 1].year || now.naval) continue
+      checked++
+      assert.equal(H.sectorAt(b, frames[t]).world(id)!.starport, H.sectorAt(b, frames[t - 1]).world(id)!.starport, `${seed}: ${p.name}`)
+      // Left alone for 50 years, it gains a class, or reaches Class A.
+      const a = H.sectorAt(b, frames[t]).world(id)!.starport, z = H.sectorAt(b, { ...frames[t], year: frames[t].year + 50 }).world(id)!.starport
+      assert.ok(z === 'A' || 'ABCDEX'.indexOf(z) < 'ABCDEX'.indexOf(a), `${seed}: ${p.name} ${a} -> ${z}`)
+    }
+  }
+  assert.ok(checked >= 10, `only ${checked} checked`)
 })

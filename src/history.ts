@@ -43,6 +43,8 @@ export interface HWorld {
   native?: string
   /** Their own tech level, until they fly starships. */
   tl?: number
+  /** For a capital won by breaking away or moved in wartime: the port it had then, and the year. It grows from there. */
+  seat?: { port: number; year: number }
   /** Year it became borderland: nobody's, and not safe. */
   border?: number
   /** The pirate band that runs it. */
@@ -270,17 +272,31 @@ export const bandsOf = (s: HState) => s.bands.filter(x => x.ended === null)
 export const jumpOf = (p: Power) => R.jumpAt(p.tech)
 
 /** Starport class: the book's 2D6-7+Population with the world's own roll, and what history adds to it. */
-function portOf(b: Board, s: HState, id: WorldId): C.Uwp['starport'] {
-  const h = s.worlds[id], p = h.owner >= 0 ? s.powers[h.owner] : undefined
+/** Years for a new seat's port to gain 1 (half a class), up to what a capital has. */
+export const SEAT_GROWTH = 25
+
+/** The starport as a number, 2 for X to 11 for A. */
+function portValue(b: Board, s: HState, id: WorldId): number {
+  const h = s.worlds[id], p = h.owner >= 0 ? s.powers[h.owner] : undefined, capital = p?.capital === id
   let port = b.luck.get(id)!.port + h.pop
-  if (p?.capital === id) port = Math.max(port + 3, 9)
+  // A capital has the roll +3 and Class A at least. A seat won by breaking away or moved in wartime starts from the port it had, and grows half a class every 25 years.
+  if (capital) port = h.seat ? Math.min(Math.max(port + 3, 9), h.seat.port + Math.floor((s.year - h.seat.year) / SEAT_GROWTH)) : Math.max(port + 3, 9)
   if (h.depot) port = Math.max(port, h.pop >= 4 ? 9 : 7)
   if (h.naval) port = Math.max(port, 9)
   else if ((h.wrecked ?? 0) > s.year) port -= 2
-  // A power keeps a working port on its worlds, even after a battle: Class E on a colony at least, Class C on a core world.
-  if (p) port = Math.max(port, h.pop >= CAPITAL_POP ? 7 : h.pop >= 4 ? 3 : -99)
+  // A power keeps a working port on its worlds, even after a battle: Class E on a colony at least, Class C on a core world. A new seat keeps at least what it had.
+  if (p) port = Math.max(port, capital && h.seat ? h.seat.port : h.pop >= CAPITAL_POP ? 7 : h.pop >= 4 ? 3 : -99)
   if (h.tl !== undefined && !p) port = h.known.length ? Math.min(port, 6) : 0 // what port there is, strangers built
-  return C.starportClass(port)
+  return port
+}
+const portOf = (b: Board, s: HState, id: WorldId) => C.starportClass(portValue(b, s, id))
+/** Make a world the seat of a power that didn't land on it: it keeps the starport it had when the turn began (or now, if nobody lived there then), leaving out what comes and goes: a depot, a naval base, battle damage. */
+function seatNow(b: Board, s: HState, old: HState, id: WorldId) {
+  const h = old.worlds[id]?.pop ? old.worlds[id] : s.worlds[id]
+  let port = b.luck.get(id)!.port + h.pop
+  if (h.owner >= 0) port = Math.max(port, h.pop >= CAPITAL_POP ? 7 : h.pop >= 4 ? 3 : -99)
+  if (h.tl !== undefined && h.owner < 0) port = h.known.length ? Math.min(port, 6) : 0
+  return { port, year: s.year }
 }
 
 /** A world as it stands in a given state, as an ordinary Cepheus world. Uncharted and unsettled worlds have no people. */
@@ -522,7 +538,7 @@ export function step(b: Board, old: HState): HState {
     bands: old.bands.map(x => ({ ...x })),
     events: [...old.events],
   }
-  new Turn(b, s, old.year).run()
+  new Turn(b, s, old.year, old).run()
   return s
 }
 
@@ -533,6 +549,8 @@ class Turn {
   private b: Board
   private s: HState
   private from: number
+  /** The state the turn started from. */
+  private old: HState
   private d: Dice
   private owned: WorldId[][] = []
   private news: { e: HEvent; text: Text; fix?: (year: number) => void }[] = []
@@ -541,8 +559,8 @@ class Turn {
   /** Comm lines once all powers have acted, for news and unrest. */
   private comms: C.Route[] = []
 
-  constructor(b: Board, s: HState, from: number) {
-    this.b = b; this.s = s; this.from = from
+  constructor(b: Board, s: HState, from: number, old: HState) {
+    this.b = b; this.s = s; this.from = from; this.old = old
     this.d = new D(`${b.seed}|turn ${s.turn}`)
     this.sort()
   }
@@ -937,8 +955,10 @@ class Turn {
       this.sort()
       return
     }
+    const kept = seatNow(this.b, s, this.old, seat)
     p.capital = seat
     makeCapital(this.b, seat, s.worlds[seat])
+    s.worlds[seat].seat = kept
     this.moved.add(p.id)
     this.say('war', 3, `${p.short} government moves to ${this.name(seat)}`, `${lost} is lost, but the ${p.name} fights on.`, [seat], [p.id])
   }
@@ -1050,6 +1070,7 @@ class Turn {
     Object.assign(p, { tech: Math.max(9, ...living(s).map(q => q.tech - 1)), treasury: 6, fleet: x.strength, worlds: held.length })
     const older = s.powers.filter(q => q.short === p.short).length
     if (older) p.name = `${ordinal(older + 1)} ${p.name}`
+    const kept = seatNow(this.b, s, this.old, x.base)
     s.powers.push(p)
     x.ended = s.year
     for (const id of held) {
@@ -1059,6 +1080,7 @@ class Turn {
       if (!h.known.includes(p.id)) h.known.push(p.id)
     }
     makeCapital(this.b, x.base, s.worlds[x.base])
+    s.worlds[x.base].seat = kept
     this.sort()
     this.say('secession', 4, `The ${x.name} raise a flag`, `They have ships, ports and a customs service of sorts. From today they are the ${p.name}, and would like to be addressed as such.`, held, [p.id], { fix: y => { p.founded = y } })
     return true
@@ -1207,6 +1229,7 @@ class Turn {
     if (older) n.name = `${ordinal(older + 1)} ${n.name}`
     Object.assign(n, { tech: Math.max(9, p.tech - 1), treasury: 4, fleet: gone + 1, worlds: region.length })
     p.fleet -= gone
+    const kept = seatNow(b, s, this.old, capital)
     s.powers.push(n)
     for (const id of region) {
       const h = s.worlds[id]
@@ -1214,6 +1237,7 @@ class Turn {
       delete h.gov; delete h.taken; delete h.takenFrom
     }
     makeCapital(b, capital, s.worlds[capital])
+    s.worlds[capital].seat = kept
     for (const h of Object.values(s.worlds)) if (h.known.includes(p.id) && !h.known.includes(n.id)) h.known.push(n.id)
     for (const id of this.owned[p.id]) if (s.worlds[id].owner === p.id) s.worlds[id].unrest = 0 // the angriest have left
     this.sort()
@@ -1338,10 +1362,12 @@ class Turn {
   private starfarers(id: WorldId, h: HWorld) {
     const { s, b, d } = this, p = makePower(d, s, b.base.get(id)!, s.year, h.native!), met = h.known.filter(k => s.powers[k].ended === null)
     Object.assign(p, { tech: h.tl, treasury: 4 })
+    const kept = seatNow(b, s, this.old, id)
     s.powers.push(p)
     this.owned.push([id])
     Object.assign(h, { owner: p.id, unrest: 0, settled: h.settled ?? 0 })
     makeCapital(b, id, h)
+    h.seat = kept
     delete h.tl
     for (const k of met) Object.assign(this.rel(p.id, k), { contact: s.year, tension: 2 })
     h.known.push(p.id)
@@ -1361,6 +1387,7 @@ class Turn {
     })
     Object.assign(h, { owner: p.id, settled: h.settled ?? s.year, unrest: 0, scout: false, pirate: false })
     makeCapital(b, w.id, h)
+    delete h.seat // a fleet from beyond the map builds its own port
     if (!h.known.includes(p.id)) h.known.push(p.id)
     this.sort()
     this.say('founding', 4, `${p.name} returns`, `A new fleet comes in over the ${p.from} edge and ${holder >= 0 ? `takes ${w.name} from the ${s.powers[holder].name}` : `lands on ${w.name}`}. It brought a map this time.`, [w.id], holder >= 0 ? [p.id, holder] : [p.id])

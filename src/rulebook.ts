@@ -22,7 +22,7 @@ export function rulebook(): string {
 
 Rival powers cross the edges of an unknown stretch of space. They explore it, settle it, trade, and sooner or later fight over it. One turn is five years. All rolls are 2D6 plus DMs, unless a rule says otherwise.
 
-These are house rules, version 0.19, still being balanced. The worlds come from the Cepheus Engine.
+These are house rules, version 0.20, still being balanced. The worlds come from the Cepheus Engine.
 
 ## Set up
 
@@ -183,7 +183,7 @@ ${t('relations', 'unrest', 'event')}
 ## Government, law and travel zones
 
 - **Tech level:** what a world can build and keep running itself. A capital has its power's tech level. Elsewhere a power's world has the book's tech roll, raised to at least the power's level -1 on a core world, -2 on a colony and -3 on an outpost, -1 more on a frontier or captive world, and never below 8 in peacetime. Hard times take it lower: -1 for fighting there in the last 10 years, -1 for a limit cut by war or emigration. A borderland drops to 7 and loses 1 every 10 years, pirates cost 1 more, and nothing falls below what the world needs to keep people alive. Free worlds keep the book's roll, at most 8 or the leading power -1.
-- **Starports:** a world's starport is the book's 2D6-7 plus its population code, rolled once. On a power's worlds it is at least Class E on a colony and Class C on a core world, even after a battle. Capitals, naval bases and stepping stones get more (see there).
+- **Starports:** a world's starport is the book's 2D6-7 plus its population code, rolled once. On a power's worlds it is at least Class E on a colony and Class C on a core world, even after a battle. A capital has the roll +3, Class A at least, when its power came in from beyond the map. A capital won by breaking away, raised by pirates or natives, or a new seat after the old one falls, keeps the port it had, then gains 1 (half a class) every 25 years up to that. Naval bases and stepping stones get more (see there).
 - **Government:** every world a power holds has the power's form of government. A world it took by force in the last 25 years is a captive government (code 6) instead.
 - **Law level:** when a power is founded, roll 2D6-7 plus its government code (1 to 10). That is the law at its capital. Elsewhere: -2 on an outpost, -1 on a colony, -1 on a frontier world, +1 on a captive world.
 - **Frontier world:** a power's world within 2 parsecs of a settled world it doesn't hold: another power's, a free world or a borderland.

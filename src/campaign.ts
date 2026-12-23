@@ -156,7 +156,7 @@ export function moments(last: HState, most = 8): Moment[] {
   const big = (turn: number, not?: number) => events.filter(e => e.turn === turn && e.weight >= 3 && e.id !== not).reduce((n, e) => n + e.weight, 0)
   // The eve of each war: one turn before it begins, so the players can see it coming.
   last.wars.forEach((w, i) => {
-    const turn = Math.round(w.started / YEARS) - 1
+    const turn = Math.ceil(w.started / YEARS) - 1 // the turn before the one it begins in
     if (turn < 1) return
     const p = last.powers[w.a], q = last.powers[w.b], start = events.find(e => e.kind === 'war' && e.title === `${w.name} begins`)
     const long = (w.ended ?? last.year) - w.started
