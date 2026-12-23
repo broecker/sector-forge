@@ -478,14 +478,18 @@ test('end game: nothing without it, and each ending begins on its own trigger', 
   }
 })
 
-test('end game: the interloper fights everyone it reaches, razes colonies, never talks, and goes home in time', () => {
-  const { last } = ending('interloper', 'first light', 100)
-  const x = last.powers.find(p => p.role === 'interloper')!
-  assert.ok(x)
-  assert.ok(last.wars.filter(w => w.a === x.id || w.b === x.id).length >= 2)
-  assert.ok(Object.values(last.worlds).some(h => h.razed !== undefined))
-  assert.ok(!last.events.some(e => (e.kind === 'treaty' || e.kind === 'alliance') && e.powers.includes(x.id)), 'it made peace or an ally')
+test('end game: the Reaping comes for tens of billions, reaps the biggest worlds, never talks, and leaves at a tenth', () => {
+  const { frames, at, last } = ending('interloper', 'tharnus zecusus', 110)
+  const e = last.ends!.interloper!, x = last.powers[e.power!]
+  assert.equal(x.role, 'interloper')
+  assert.ok(e.people! >= R.REAPING_AT.people && H.peopleOf(frames[at - 1]) < R.REAPING_AT.people * 1.5)
+  assert.ok(x.tech >= 13 && x.tech <= 18)
+  assert.ok(Object.values(last.worlds).filter(h => h.razed !== undefined).length >= 10)
+  assert.ok(last.events.some(v => v.title.startsWith('Refugees flee')))
+  assert.ok(!last.events.some(v => (v.kind === 'treaty' || v.kind === 'alliance') && v.powers.includes(x.id)), 'it made peace or an ally')
   assert.ok(x.ended !== null && x.final, 'it never left')
+  const end = frames.find(f => f.year === x.ended)!
+  assert.ok(H.peopleOf(frames[frames.indexOf(end) - 1]) <= 0.1 * e.people! || last.events.some(v => v.text.startsWith('What is left of its fleet')))
 })
 
 test('end game: several endings can be under way at once', () => {

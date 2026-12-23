@@ -462,13 +462,13 @@ A **strategic outpost** is a stepping stone, if the world has no liquid water or
 
 At setup, tick any of the endings below. Each has three parts: what sets it off, what happens, and what, if anything, ends it. Each ticked ending begins when its own trigger is met, so several can happen in one history, one after another or at once. An ending never happens twice. With none ticked, the history simply goes on.
 
-### The interloper
+### The Reaping
 
-**Trigger:** Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+.
+**Trigger:** Once 20 billion people live on the map, 2D6 at the end of each turn: it begins on 10+. Not while the jump drives are down.
 
-**What happens:** A power comes in over an edge: two tech levels above the best power (15 at most), twice the biggest fleet (12 squadrons at least), 3 more squadrons and one more attack every turn. It is at war with every power it can reach, never talks or makes peace, settles nothing, and razes the colonies it takes: only core worlds are kept. Powers that fight it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours that are spared turn on those that are not (+2 on Relations rolls).
+**What happens:** An alien power lands on a world along a random edge, at tech level 13 to 18 (12 + 1D6), with twice the biggest fleet on the map (12 squadrons at least). It does not play by the powers' rules: it never talks, settles, researches or makes peace, and gets 3 more squadrons every turn (60 at most). Each turn it strikes up to three times, always at the most populous world within 4 parsecs of its landing or of a world it has already struck, so its reach grows along its trail. A world with a power's fleet to defend it is fought for; a world without one is simply taken. Whatever it takes it razes: the people are gone, the cities stand empty. Within 3 parsecs of each strike, every world with 2 or more population rolls 1D6: on 4+ one population step flees to a world farther from the strike, its own power's first. Powers fighting it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours it spares turn on those it hits (+2 on Relations rolls).
 
-**Goal:** Survive it. It withdraws over its edge after 150 years, or once its fleet is gone, and leaves borderlands behind.
+**Goal:** To reap the most populous worlds. It leaves over its edge once the map holds a tenth of the people it held when the Reaping began, or if its fleet is destroyed.
 
 ### The stars go out
 

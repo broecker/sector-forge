@@ -202,6 +202,8 @@ export type Ending = 'interloper' | 'darkness' | 'filter' | 'night' | 'ascension
 /** Once half the worlds are settled, 2D6 each turn: on 10+ one of the endings chosen at setup begins, picked at random. */
 /** The usual trigger: once half the worlds are settled, 2D6 each turn, 10+. */
 export const END_AT = { share: 0.5, roll: 10 }
+/** The Reaping comes once the map holds this many people (and 10+ on 2D6), and leaves once a tenth of them are left. */
+export const REAPING_AT = { people: 20e9, leaveAt: 0.1, battle: 3 }
 /** The stars may start to go out once this share of the worlds is settled: then 1D6 each turn, and it begins on a 6. */
 export const DARK_AT = { share: 0.75, roll: 6 }
 /** Each ending in three parts: what sets it off, what happens, and what, if anything, ends it. Plus a name and a short pitch for the setup screen. */
@@ -209,10 +211,10 @@ export interface EndingRules { name: string; short: string; trigger: string; hap
 const USUAL = `Once half the worlds are settled, 2D6 at the end of each turn: it begins on 10+.`
 export const ENDINGS: Record<Ending, EndingRules> = {
   interloper: {
-    name: 'The interloper', short: 'A far stronger power arrives from beyond the map and razes every colony it reaches. Old rivals must band together, or pick off whoever it weakens.',
-    trigger: USUAL,
-    happens: 'A power comes in over an edge: two tech levels above the best power (15 at most), twice the biggest fleet (12 squadrons at least), 3 more squadrons and one more attack every turn. It is at war with every power it can reach, never talks or makes peace, settles nothing, and razes the colonies it takes: only core worlds are kept. Powers that fight it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours that are spared turn on those that are not (+2 on Relations rolls).',
-    goal: 'Survive it. It withdraws over its edge after 150 years, or once its fleet is gone, and leaves borderlands behind.',
+    name: 'The Reaping', short: 'Once the map holds tens of billions, something comes from beyond an edge to harvest them. It goes for the biggest cities first, and leaves only when nine in ten are gone.',
+    trigger: 'Once 20 billion people live on the map, 2D6 at the end of each turn: it begins on 10+. Not while the jump drives are down.',
+    happens: 'An alien power lands on a world along a random edge, at tech level 13 to 18 (12 + 1D6), with twice the biggest fleet on the map (12 squadrons at least). It does not play by the powers\' rules: it never talks, settles, researches or makes peace, and gets 3 more squadrons every turn (60 at most). Each turn it strikes up to three times, always at the most populous world within 4 parsecs of its landing or of a world it has already struck, so its reach grows along its trail. A world with a power\'s fleet to defend it is fought for; a world without one is simply taken. Whatever it takes it razes: the people are gone, the cities stand empty. Within 3 parsecs of each strike, every world with 2 or more population rolls 1D6: on 4+ one population step flees to a world farther from the strike, its own power\'s first. Powers fighting it make peace and ally more easily (+2 on Peace rolls, +2 toward an alliance); neighbours it spares turn on those it hits (+2 on Relations rolls).',
+    goal: 'To reap the most populous worlds. It leaves over its edge once the map holds a tenth of the people it held when the Reaping began, or if its fleet is destroyed.',
   },
   darkness: {
     name: 'The stars go out', short: 'Stars start to fail at random, with ten years to evacuate, now and then as a supernova that sterilises its neighbours. Nothing lives in a dead system again, and nobody knows which is next.',

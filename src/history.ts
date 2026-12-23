@@ -171,6 +171,8 @@ export interface EndState {
   year: number; power?: number; over?: number
   /** The stars: the year of the next check, and the stars already warned of, with the year each dies and whether it blows up. */
   next?: number; doomed?: { id: WorldId; at: number; nova: boolean }[]
+  /** The Reaping: how many people lived on the map when it began, and the worlds it has struck (its reach grows from them). */
+  people?: number; front?: WorldId[]
   /** The Long Night: the years the drives flicker out, and the year the night itself falls. It lifts in `over`. */
   flicker?: number[]; start?: number
 }
@@ -436,6 +438,9 @@ export function commsOpen(s: HState, x: WorldId, y: WorldId): boolean {
 }
 
 /** The whole map as it stands, for drawing, listing and route finding. */
+/** Everyone on the map, as the World tab counts them. */
+export const peopleOf = (s: HState) => Object.values(s.worlds).reduce((n, h) => n + (h.pop ? multiplier(h.marks ?? 0) * 10 ** h.pop : 0), 0)
+
 /** The Long Night is on: every comm line is dark. */
 export const longNight = (s: HState) => { const e = s.ends?.night; return !!e && (!!e.flicker?.includes(s.year) || (s.year >= (e.start ?? Infinity) && s.year < (e.over ?? Infinity))) }
 /** The Long Night itself, after the flickering: the worlds feel it, and the far ones drift away. */
@@ -642,7 +647,7 @@ class Turn {
   run() {
     const { s, d } = this
     const order = living(s).map(p => ({ p, at: d.d6() + d.next() })).sort((x, y) => y.at - x.at).map(x => x.p)
-    for (const p of order) if (p.ended === null && s.ends?.ascension?.power !== p.id) this.turnOf(p) // a power that is ascending does nothing else
+    for (const p of order) if (p.ended === null && s.ends?.ascension?.power !== p.id && p.role !== 'interloper') this.turnOf(p) // the Reaping plays by its own rules // a power that is ascending does nothing else
     this.comms = sectorAt(this.b, s).comms // in the Long Night every comm line is dark
     this.relations()
     for (const war of s.wars) if (war.ended === null) { this.peace(war); if (war.ended === null) this.attrition(war) }
@@ -926,7 +931,7 @@ class Turn {
     const options = new Map<WorldId, number>()
     for (const q of this.enemies(p)) for (const id of this.owned[p.id]) for (const o of b.near(id, jumpOf(p))) {
       const h = s.worlds[o.id]
-      if (!h?.pop || h.owner !== q.id || (q.capital === o.id && (this.moved.has(q.id) || p.fleet < 2 * q.fleet)) || this.guard(p, q, o.id) > p.fleet) continue
+      if (!h?.pop || h.owner !== q.id || q.role === 'interloper' || (q.capital === o.id && (this.moved.has(q.id) || p.fleet < 2 * q.fleet)) || this.guard(p, q, o.id) > p.fleet) continue // the Reaping's landing is out of reach: only its fleet can be fought
       options.set(o.id, h.pop + (this.rel(p.id, q.id).quarrel === o.id ? 10 : 0) + (h.takenFrom === p.id ? 2 : 0) + (q.capital === o.id ? 5 : 0) - (h.naval ? 2 : 0))
     }
     const target = [...options].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))[0]?.[0]
@@ -940,7 +945,7 @@ class Turn {
     const { s, b } = this, h = s.worlds[id], war = warBetween(s, p.id, q.id)!, name = this.name(id), capital = q.capital === id
     const defenders = this.guard(p, q, id), recent = h.lastBattle !== undefined && s.year - h.lastBattle <= 2 * YEARS, naval = h.naval
     const odds = R.ODDS.find(o => !defenders || attackers / defenders >= o.atLeast)!
-    const r = this.roll('battle', odds.dm, clamp(p.tech - q.tech, -2, 2), p.traits.war - q.traits.war, h.pop >= 7 ? -1 : 0, h.naval ? -2 : 0, capital ? -2 : 0)
+    const r = this.roll('battle', odds.dm, clamp(p.tech - q.tech, -2, 2), p.traits.war - q.traits.war, h.pop >= 7 ? -1 : 0, h.naval ? -2 : 0, capital ? -2 : 0, p.role === 'interloper' ? R.REAPING_AT.battle : 0)
     const won = r.n >= 3
     const lost = Math.min(attackers, r.n === 0 ? Math.ceil(attackers / 2) : r.n === 1 ? Math.ceil(attackers / 3) : r.n <= 3 ? 1 : 0)
     const killed = Math.min(defenders, r.n === 5 ? defenders : r.n === 4 ? Math.ceil(defenders / 2) : r.n >= 2 ? 1 : 0)
@@ -959,12 +964,12 @@ class Turn {
       for (const o of [id, ...swept]) this.take(o, p, q)
       h.wrecked = s.year + 10
       text += `The ${p.name} takes ${name}${capital ? `, the ${q.short} capital` : ''}${swept.length ? `, and ${list(swept.map(o => this.name(o)))} with it` : ''}.`
-      // The interloper keeps core worlds and razes the rest.
+      // The Reaping keeps nothing.
       if (p.role === 'interloper') {
-        const gone = [id, ...swept].filter(o => s.worlds[o].pop < CAPITAL_POP)
+        const gone = [id, ...swept].filter(o => s.worlds[o].pop)
         for (const o of gone) this.raze(o, 'razed')
         swept = swept.filter(o => !gone.includes(o))
-        if (gone.length) text += ` ${list(gone.map(o => this.name(o)))} ${gone.length === 1 ? 'is' : 'are'} razed: nobody is left.`
+        if (gone.length) text += ` ${list(gone.map(o => this.name(o)))} ${gone.length === 1 ? 'is' : 'are'} reaped: nobody is left.`
       }
     } else {
       if (r.n < 2) war.score -= side
@@ -1465,7 +1470,7 @@ class Turn {
     const settled = Object.values(s.worlds).filter(h => h.pop).length
     if (kind === 'darkness') return settled >= R.DARK_AT.share * b.base.size && d.d6() >= R.DARK_AT.roll
     if (kind === 'precursors' && !this.ruins().length) return false
-    if (kind === 'interloper' && this.night()) return false // it cannot come while the drives are down
+    if (kind === 'interloper') return !this.night() && peopleOf(s) >= R.REAPING_AT.people && d.d6(2) >= R.END_AT.roll // it cannot come while the drives are down
     if (kind === 'ascension') return living(s).some(p => !p.role && p.tech >= 15 && this.owned[p.id].length)
     return settled >= R.END_AT.share * b.base.size && d.d6(2) >= R.END_AT.roll
   }
@@ -1506,26 +1511,79 @@ class Turn {
   private press(x: Power, e: EndState) {
     const { s, b } = this, mine = this.owned[x.id]
     const turns = (s.year - e.year) / YEARS
-    if (x.role === 'interloper') {
-      if (x.fleet < 40) x.fleet += 3
-      x.treasury += 6
-      if ((x.fleet < 3 && mine.length <= 2) || turns >= 30) {
-        // It leaves the way it came. What it held falls to nobody.
-        Object.assign(x, { ended: s.year, worlds: 0, fleet: 0, final: true })
-        for (const id of mine) this.lose(id)
-        for (const w of s.wars) if (w.ended === null && (w.a === x.id || w.b === x.id)) { w.ended = s.year; w.outcome = `The ${x.name} withdraws` }
-        e.over = s.year
-        this.say('fall', 4, `${x.name} withdraws`, `${turns >= 30 ? 'As suddenly as it came, ' : 'Bled white, '}its fleet turns for the ${x.from} edge. Nobody knows why, and nobody follows.`, mine, [x.id], { end: true })
-        this.sort()
-        return
-      }
-    } else if (turns <= 10 && x.fleet < 20) x.fleet += 1
+    if (x.role === 'interloper') { this.reap(x, e); return }
+    if (turns <= 10 && x.fleet < 20) x.fleet += 1
     if (x.role === 'precursor' && turns > 1) return // after waking, the precursors are a power like any other, if a hard one
     const reach = new Set(mine.flatMap(id => b.near(id, jumpOf(x) + 1).map(o => o.id)))
     for (const q of living(s)) {
       if (q === x || warBetween(s, x.id, q.id) || ![...reach].some(id => s.worlds[id]?.pop && s.worlds[id].owner === q.id)) continue
       Object.assign(this.rel(x.id, q.id), { contact: this.rel(x.id, q.id).contact ?? s.year, allied: null, truce: 0 })
-      this.startWar(x, q, null, x.role === 'interloper' ? 'nothing anyone could name' : 'the worlds the precursors call their own')
+      this.startWar(x, q, null, 'the worlds the precursors call their own')
+    }
+  }
+
+  /**
+   * The Reaping: each turn it strikes up to three times at the most populous worlds within 4 parsecs of its landing or of anything it has struck,
+   * and razes what it takes. People near its strikes flee away from it. It leaves once the map holds a tenth of the people it held when it came.
+   */
+  private reap(x: Power, e: EndState) {
+    const { s, b, d } = this
+    const leave = (why: string) => {
+      const mine = this.owned[x.id]
+      Object.assign(x, { ended: s.year, worlds: 0, fleet: 0, final: true })
+      for (const id of mine) this.lose(id)
+      for (const w of s.wars) if (w.ended === null && (w.a === x.id || w.b === x.id)) { w.ended = s.year; w.outcome = `The ${x.name} leaves` }
+      e.over = s.year
+      this.say('fall', 4, `The ${x.name} leaves`, why, mine, [x.id], { end: true })
+      this.sort()
+    }
+    if (peopleOf(s) <= R.REAPING_AT.leaveAt * (e.people ?? 0)) return leave(`Its ships turn for the ${x.from} edge, holds full. Nine in ten of the people who lived here when it came are gone.`)
+    if (x.fleet < 2) return leave(`What is left of its fleet turns for the ${x.from} edge. It has never been beaten before, and does not stay to see what comes next.`)
+    x.fleet = Math.min(60, x.fleet + 3)
+    // Everyone it can reach is at war with it, whether they like it or not.
+    const reach = () => new Set([x.capital, ...(e.front ?? [])].flatMap(id => [id, ...b.near(id, 4).map(o => o.id)]))
+    for (const q of living(s)) if (q !== x && !warBetween(s, x.id, q.id) && [...reach()].some(id => s.worlds[id]?.pop && s.worlds[id].owner === q.id)) {
+      Object.assign(this.rel(x.id, q.id), { contact: this.rel(x.id, q.id).contact ?? s.year, allied: null, truce: 0 })
+      this.startWar(x, q, null, 'nothing anyone could name')
+    }
+    const struck: WorldId[] = []
+    for (let k = 0, strikes = 3 + Math.floor(x.fleet / 15); k < strikes && x.fleet >= 2; k++) {
+      const target = [...reach()].filter(id => s.worlds[id]?.pop && s.worlds[id].owner !== x.id && s.worlds[id].dark === undefined)
+        .sort((u, v) => s.worlds[v].pop - s.worlds[u].pop || (s.worlds[v].marks ?? 0) - (s.worlds[u].marks ?? 0) || (u < v ? -1 : 1))[0]
+      if (!target) break
+      const h = s.worlds[target], q = h.owner >= 0 ? s.powers[h.owner] : undefined
+      if (q && q.ended === null) {
+        if (!warBetween(s, x.id, q.id)) this.startWar(x, q, null, 'nothing anyone could name')
+        this.battle(x, q, target, x.fleet) // it has nothing to guard: everything goes in
+        if (s.worlds[target].pop) continue // it held
+      } else {
+        const people = h.pop
+        this.raze(target, 'razed')
+        this.say('war', people >= 7 ? 4 : 3, `${this.name(target)} is reaped`, `Nobody there had a fleet to lose. ${people >= 7 ? 'Billions' : people >= 4 ? 'Millions' : 'Thousands'} are taken; the cities are left standing, empty.`, [target], [x.id])
+      }
+      struck.push(target)
+      ;(e.front ??= []).push(target)
+    }
+    // Whatever else fell to it, it reaps too.
+    for (const id of this.owned[x.id]) if (id !== x.capital && s.worlds[id].pop) this.raze(id, 'razed')
+    this.sort()
+    // Migrants: within 3 parsecs of a strike, 4+ on 1D6 and one population step flees to a world farther away, its own power's first.
+    const fled: [WorldId, WorldId][] = []
+    for (const at of struck) for (const o of b.near(at, 3)) {
+      const h = s.worlds[o.id]
+      if (!h?.pop || h.pop < 2 || h.owner === x.id || fled.some(([f]) => f === o.id) || d.d6() < 4) continue
+      const to = b.near(o.id, 6).map(n => n.id).filter(n => s.worlds[n]?.pop && s.worlds[n].owner !== x.id && s.worlds[n].dark === undefined && distance(b.base.get(n)!, b.base.get(at)!) > distance(b.base.get(o.id)!, b.base.get(at)!) + 1)
+        .sort((u, v) => Number(s.worlds[u].owner !== h.owner) - Number(s.worlds[v].owner !== h.owner) || distance(b.base.get(v)!, b.base.get(at)!) - distance(b.base.get(u)!, b.base.get(at)!) || (u < v ? -1 : 1))[0]
+      if (!to) continue
+      h.pop--; h.marks = 0
+      const t = s.worlds[to]
+      t.pop = Math.min(TOP_POP, t.pop + 1)
+      if (t.pop > b.cap(to, t)) t.shift = (t.shift ?? 0) + 1
+      fled.push([o.id, to])
+    }
+    if (fled.length) {
+      const few = (ids: WorldId[]) => { const u = [...new Set(ids)]; return u.length > 5 ? list([...u.slice(0, 4).map(id => this.name(id)), `${u.length - 4} other worlds`]) : list(u.map(id => this.name(id))) }
+      this.say('colony', 2, `Refugees flee the ${x.short}`, `People pour out of ${few(fled.map(([a]) => a))} and crowd into ${few(fled.map(([, z]) => z))}.`, [...new Set(fled.flat())], [...new Set(fled.flat().map(id => s.worlds[id].owner).filter(o => o >= 0))])
     }
   }
 
@@ -1771,7 +1829,9 @@ class Turn {
     const taken = new Set(s.powers.map(x => x.short)), short = (() => { let n = C.rollName(d); while (taken.has(n)) n = C.rollName(d); return n })()
     const best = living(s)
     const p = makePower(d, s, w, s.year, short)
-    Object.assign(p, { from, role: 'interloper', tech: Math.min(15, Math.max(11, ...best.map(x => x.tech)) + 2), treasury: 20, fleet: Math.max(12, 2 * Math.max(0, ...best.map(x => x.fleet))), marks: 0 })
+    e.people = peopleOf(s)
+    p.name = `${short} ${d.pick(['Host', 'Harvest', 'Swarm', 'Reach'])}`
+    Object.assign(p, { from, role: 'interloper', tech: 12 + d.d6(), treasury: 20, fleet: Math.max(12, 2 * Math.max(0, ...best.map(x => x.fleet))), marks: 0 })
     s.powers.push(p)
     this.owned.push([])
     const h = this.w(w.id), holder = h.pop && h.owner >= 0 ? h.owner : INDEPENDENT
